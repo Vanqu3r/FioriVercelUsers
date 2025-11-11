@@ -1,0 +1,87 @@
+<mvc:View
+    controllerName="com.my.users.controller.App"
+    displayBlock="true"
+    xmlns="sap.m"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns:core="sap.ui.core"
+    height="100%">
+    <Page
+        id="shellPage"
+        showHeader="true"
+        enableScrolling="false">
+        <customHeader>
+            <OverflowToolbar id="shellBar">
+                <Button
+                    id="menuButton"
+                    icon="sap-icon://menu2"
+                    press=".onMenuButtonPress" />
+                <Image
+                    src="/img/logo.png"
+                    height="2.5rem"
+                    class="sapUiTinyMarginBeginEnd" />
+                <Title text="Usuarios" />
+                <ToolbarSpacer />
+                <Button icon="sap.icon://search" />
+                <Button icon="sap.icon://account" press=".onNavToAccount" /> <!-- Asegúrate de tener esta función en App.controller si es global -->
+            </OverflowToolbar>
+        </customHeader>
+        <content>
+
+            <!-- 
+                Este es el SplitApp raíz.
+                El ID "app" DEBE coincidir con el "controlId" en manifest.json
+            -->
+            <SplitApp
+                id="app"
+                mode="ShowHideMode">
+                
+                <masterPages>
+                    <!-- Esta es tu página de menú lateral (perfecta) -->
+                    <Page
+                        id="masterPage"
+                        showHeader="false"
+                        class="sapUiResponsivePadding--remove">
+                        <List
+                            id="navList"
+                            mode="None"
+                            itemPress=".onSideNavSelection">
+                        
+                            <GroupHeaderListItem title="Gestión de Usuarios" />
+                            <StandardListItem title="Usuarios" icon="sap-icon://employee" type="Active">
+                                <customData>
+                                    <core:CustomData key="key" value="users" />
+                                </customData>
+                            </StandardListItem>
+                            <StandardListItem title="Roles" icon="sap-icon://role" type="Active">
+                                <customData>
+                                    <core:CustomData key="key" value="roles" />
+                                </customData>
+                            </StandardListItem>
+                            <StandardListItem title="Aplicaciones" icon="sap-icon://desktop-mobile" type="Active">
+                                <customData>
+                                    <core:CustomData key="key" value="application" />
+                                </customData>
+                            </StandardListItem>
+                            <StandardListItem title="Procesos" icon="sap-icon://process" type="Active">
+                                <customData>
+                                    <core:CustomData key="key" value="process" />
+                                </customData>
+                            </StandardListItem>
+                        </List>
+                    </Page>
+                </masterPages>
+                
+                <!-- 
+                    *** CAMBIO IMPORTANTE ***
+                    Las detailPages DEBEN estar vacías. 
+                    El Router (controlado por manifest.json) se encargará 
+                    de añadir las vistas (Main, Users, Profile, etc.) aquí.
+                -->
+                <detailPages>
+                    <!-- No pongas el <App id="navContainer"> aquí -->
+                </detailPages>
+
+            </SplitApp>
+        </content>
+    </Page>
+</mvc:View>

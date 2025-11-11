@@ -1,0 +1,76 @@
+sap.ui.define(["sap/ui/core/mvc/Controller", "sap/ui/core/UIComponent", "sap/ui/core/routing/History", "sap/m/MessageBox"], function (Controller, UIComponent, History, MessageBox) {
+	"use strict";
+
+	return Controller.extend("com.my.users.controller.BaseController", {
+		/**
+		 * Convenience method to get the components' router instance.
+		 * @returns {sap.m.routing.Router} The router instance
+		 */
+		getRouter: function () {
+			return UIComponent.getRouterFor(this);
+		},
+
+		/**
+		 * Convenience method for getting the i18n resource bundle of the component.
+		 * @returns {Promise<sap.base.i18n.ResourceBundle>} The i18n resource bundle of the component
+		 */
+		getResourceBundle: function () {
+			const oModel = this.getOwnerComponent().getModel("i18n");
+			return oModel.getResourceBundle();
+		},
+
+		/**
+		 * Convenience method for getting the view model by name in every controller of the application.
+		 * @param {string} [sName] The model name
+		 * @returns {sap.ui.model.Model} The model instance
+		 */
+		getModel: function (sName) {
+			return this.getView().getModel(sName);
+		},
+
+		/**
+		 * Convenience method for setting the view model in every controller of the application.
+		 * @param {sap.ui.model.Model} oModel The model instance
+		 * @param {string} [sName] The model name
+		 * @returns {sap.ui.core.mvc.Controller} The current base controller instance
+		 */
+		setModel: function (oModel, sName) {
+			this.getView().setModel(oModel, sName);
+			return this;
+		},
+
+		/**
+		 * Convenience method for triggering the navigation to a specific target.
+		 * @public
+		 * @param {string} sName Target name
+		 * @param {object} [oParameters] Navigation parameters
+		 * @param {boolean} [bReplace] Defines if the hash should be replaced (no browser history entry) or set (browser history entry)
+		 */
+		navTo: function (sName, oParameters, bReplace) {
+            const oRouter = this.getRouter(); // Obtener el router
+            
+            if (oRouter) {
+                // Si el router existe, navegar
+                // Nota: se eliminó el 'undefined' extra, ya que el tercer argumento es bReplace
+                oRouter.navTo(sName, oParameters, bReplace); 
+            } else {
+                // Si el router no existe, mostrar error (protege contra el TypeError)
+                MessageBox.error("Error de Configuración: El Router no está disponible para la navegación.");
+            }
+        },
+
+		/**
+		 * Convenience event handler for navigating back.
+		 * It there is a history entry we go one step back in the browser history
+		 * If not, it will replace the current entry of the browser history with the main route.
+		 */
+		onNavBack: function () {
+			const sPreviousHash = History.getInstance().getPreviousHash();
+			if (sPreviousHash !== undefined) {
+				window.history.go(-1);
+			} else {
+				this.navTo("main", {}, undefined, true);
+			}
+		}
+	});
+});
