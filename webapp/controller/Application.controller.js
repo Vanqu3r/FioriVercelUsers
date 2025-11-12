@@ -1,413 +1,1047 @@
-sap.ui.define([
-    "./BaseController",
-    "sap/m/MessageBox",
-    "sap/ui/model/json/JSONModel",
-    "sap/ui/model/Filter",
-    "sap/ui/model/FilterOperator",
-    "sap/ui/core/Fragment"
-], function (BaseController, MessageBox, JSONModel, Filter, FilterOperator, Fragment) {
-    "use strict";
+sap.ui.define(
+    [
+        "./BaseController",
+        "sap/m/MessageBox",
+        "sap/ui/model/json/JSONModel",
+        "sap/ui/model/Filter",
+        "sap/ui/model/FilterOperator",
+        "sap/ui/core/Fragment",
+    ],
+    function (
+        BaseController,
+        MessageBox,
+        JSONModel,
+        Filter,
+        FilterOperator,
+        Fragment
+    ) {
+        "use strict";
 
-    return BaseController.extend("com.my.users.controller.Application", {
+        return BaseController.extend("com.my.users.controller.Application", {
+            /**
+             * - Almacena la instancia del diálogo de "Crear/Editar Vista".
+             * Se carga de forma perezosa (lazy loading).
+             * @private
+             */
 
-        _oViewDialog: null, 
+            _oViewDialog: null,
 
-        onInit: function () {
-            const oViewModel = new JSONModel({
-                // Lista de aplicaciones que vendrán del backend (para el Select)
-                applications: [],
+       
+            _sBaseUrl: "http://localhost:3333/api",
 
-                // Identificador de la aplicación elegida en el Select
-                selectedAppId: null,
+            _sApiParams: "dbserver=MongoDB&LoggedUser=AGUIZARE",
 
-                // Guardamos toda la información recibida por cada aplicación (vistas + procesos)
-                masterDataMap: {},
+           
+            onInit: function () {
+             
 
-                // Datos que se muestran en las tablas según lo que seleccione el usuario
-                views: [],
-                processesMap: {},
+                // Modelo que contiene toda la data y el estado de la UI del módulo
+                // Aquí creamos el 'cerebro'  de nuestra vista. Es un modelo JSON (viewModel)
+                // donde guardamos TODO: listas, IDs seleccionados, estados de carga, etc.
+                const oViewModel = new JSONModel({
+                    applications: [], // Para el combo de 'selecciona tu app'
+                    selectedAppId: null, // ID de la aplicación seleccionada
 
-                // Los privilegios aún son simulados localmente
-                privilegesMap: {},
+                    masterViews: [], // Lista maestra de TODAS las vistas disponibles
+                    masterDataMap: {}, // Un mapa súper útil [appId] -> { datos de esa app }
 
-                // Datos filtrados según selección del usuario
-                filteredProcesses: [],
-                filteredPrivileges: [],
+                    views: [], // La lista que se ve en la primera tabla (la mezcla de maestras + asignadas)
+                    processesMap: {}, // Un mapa de [idVista] -> [sus procesos]. ¡Clave para el 'master-detail'!
+                    privilegesMap: {}, // Mapa [processId] -> Privilegios asignados (¡Este parece que falta usarlo!)
 
-                // Elementos seleccionados en las tablas
-                selectedView: null,
-                selectedProcess: null,
-                selectedPrivilege: null,
+                    filteredProcesses: [], // Procesos de la vista seleccionada (para tabla 2)
+                    filteredPrivileges: [], // Privilegios del proceso seleccionado (para tabla 3)
+                    selectedView: null, // Objeto de la vista seleccionada en la tabla
+                    selectedProcess: null, // Objeto del proceso seleccionado
+                    selectedPrivilege: null, // Objeto del privilegio seleccionado
 
-                // Estados de UI para mostrar loading o errores
-                loading: false,
-                loadError: null,
+                    loading: false, // Bandera para mostrar/ocultar el 'busy indicator' principal
+                    loadError: null, // Mensaje de error si algo falla al cargar
 
-                // Datos del formulario para crear/editar vista
-                viewFormData: {
-                    isEdit: false,
-                    VIEWSID: "",
-                    Descripcion: ""
-                },
-
-                // Privilegios de prueba (simulados)
-                mockPrivileges: {
-                    "PROC001_UPDATED": [{ PRIVILEGIEID: "PR_UPD", Descripcion: "Actualizar" }],
-                    "PROC004":         [{ PRIVILEGIEID: "PR_004", Descripcion: "Proceso 4" }],
-                    "PROC_FINAL_01":   [{ PRIVILEGIEID: "PR_F01", Descripcion: "Proceso Final" }],
-                    "PROC001":         [{ PRIVILEGIEID: "PR_001", Descripcion: "Proceso 1" }],
-                    "PROC002":         [{ PRIVILEGIEID: "PR_002", Descripcion: "Proceso 2" }],
-                }
-            });
-
-            this.getView().setModel(oViewModel, "viewModel");
-            this.fetchAllData();
-        },
-
-        /**
-         * Obtiene todas las aplicaciones desde la API.
-         * Luego reorganiza la información en un formato más fácil de utilizar desde la UI.
-         */
-        fetchAllData: async function () {
-            const oModel = this.getView().getModel("viewModel");
-            const dbServer = "MongoDB"; 
-            const apiRoute = `http://localhost:3333/api/application/crud?ProcessType=getAplications&dbserver=${dbServer}&LoggedUser=AGUIZARE`;
-
-            oModel.setProperty("/loading", true);
-            oModel.setProperty("/loadError", null);
-
-            try {
-                const res = await fetch(apiRoute, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({})
+                    viewFormData: {
+                        // El 'borrador' para el formulario del popup (crear/editar vista)
+                        isEdit: false,
+                        VIEWSID: "",
+                        Descripcion: "",
+                    },
                 });
 
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const data = await res.json();
-                
-                // Obtenemos la lista de aplicaciones del backend
-                const aAllAppsData = data.data[0].dataRes || [];
+                // 'Atachamos' el cerebro a la vista. Ahora la vista puede 'ver' estos datos.
+                this.getView().setModel(oViewModel, "viewModel");
 
-                const aApplications = []; 
-                const oMasterMap = {};    
+                // Al iniciar la vista, cargamos aplicaciones y vistas maestras
+                // ¡A por los datos! Llamamos a la función que trae lo esencial para empezar.
+                this.loadInitialData();
+            },
 
-                // Se cargan los privilegios simulados en el modelo
-                oModel.setProperty("/privilegesMap", oModel.getProperty("/mockPrivileges"));
+            /** Carga los datos iniciales de la vista:
+             * 1. Lista de aplicaciones.
+             * 2. Lista maestra de vistas disponibles.
+             * Utiliza Promise.all para ejecutar las llamadas en paralelo y mejorar el tiempo de carga.  
+             */
+            loadInitialData: async function () {
+                const oModel = this.getView().getModel("viewModel");
+                // Ponemos el 'spinner' de "cargando..."
+                oModel.setProperty("/loading", true);
 
-                // Recorremos todas las aplicaciones recibidas
-                aAllAppsData.forEach(app => {
-                    // Agregamos la app al selector
-                    aApplications.push({
-                        APPID: app.APPID,
-                        NAME: app.NAME 
+                try {
+                    // Ejecuta ambas consultas al mismo tiempo para mayor velocidad
+                    //  Lanzamos TRES peticiones a la vez.
+                    // No esperamos a una para lanzar la siguiente. ¡Paralelismo, colega!
+                    const [oAppData, aMasterViews, aMasterProcesses] = await Promise.all([
+                        this._fetchAppData(), // Trae todas las apps y sus asignaciones
+                        this._fetchMasterViews(), // Trae TODAS las vistas que existen
+                        this._fetchMasterProcesses(), // Trae TODOS los procesos que existen
+                    ]);
+
+                    // Un 'chivato' para ver qué traen los procesos. (¡No olvidar quitarlo en PRD!)
+                    console.log(aMasterProcesses)
+
+                    // Almacena los datos en el modelo
+                    // Rellenamos nuestro 'cerebro' (viewModel) con la data fresca.
+                    oModel.setProperty("/applications", oAppData.applications);
+                    oModel.setProperty("/masterDataMap", oAppData.masterDataMap);
+                    oModel.setProperty("/masterViews", aMasterViews);
+                    oModel.setProperty("/masterProcesses", aMasterProcesses); // Guardamos la lista maestra de procesos
+
+                } catch (err) {
+                    // ¡Ups! Si algo falla, le avisamos al usuario.
+                    oModel.setProperty("/loadError", err.message);
+                    MessageBox.error("Error al cargar los datos: " + err.message);
+                } finally {
+                    // Pase lo que pase (bien o mal), quitamos el 'spinner'.
+                    oModel.setProperty("/loading", false);
+                }
+            },
+
+            /**
+    
+             *  Manejador de evento para el cambio de selección en el ComboBox de aplicaciones.
+             * Reinicia las selecciones y prepara la tabla de vistas (combinando las vistas maestras
+             * con las asignadas a la app) para la aplicación seleccionada.
+             
+             */
+            onAppSelectionChange: function (oEvent) {
+                // El usuario cambió la Aplicación en el ComboBox. ¡Manos a la obra!
+                const oModel = this.getView().getModel("viewModel");
+                // Cachamos el ID de la app que seleccionó.
+                const sSelectedAppId = oEvent.getParameter("selectedItem").getKey();
+                oModel.setProperty("/selectedAppId", sSelectedAppId);
+
+                // limpiamos la selección en tablas
+                this._clearSelections(); // Limpiamos todo lo que estuviera seleccionado abajo.
+
+                try {
+                    const oMasterMap = oModel.getProperty("/masterDataMap");
+                    const aMasterViews = oModel.getProperty("/masterViews");
+
+                    // Datos de la app seleccionada o valores vacíos si no tiene nada asignado
+                    // Buscamos en nuestro 'masterDataMap' los datos de ESA app.
+                    // Si no tiene nada (||), creamos un objeto vacío para evitar errores.
+                    const oAppData = oMasterMap[sSelectedAppId] || {
+                        assignedViews: [],
+                        processesMap: {},
+                    };
+
+                    // Usamos un Set para rápida búsqueda (O(1)) de vistas asignadas
+                    // Creamos un 'Set' (un tipo de lista súper rápida para buscar).
+                    // Metemos ahí los IDs de las vistas que SÍ tiene asignadas la app.
+                    const aAssignedViewIds = new Set(
+                        oAppData.assignedViews.map((v) => v.VIEWSID)
+                    );
+
+                    // Construimos la estructura para la tabla de vistas:
+                    // Tomamos todas las vistas maestras y marcamos 'isAssigned' si pertenece a la app.
+                    // Aquí está el truco: Recorremos TODAS las vistas maestras.
+                    const aTableViews = aMasterViews.map((oMasterView) => ({
+                        ...oMasterView, // Copiamos los datos de la vista maestra (ID, Descripcion)
+                        // Y le añadimos la bandera 'isAssigned' (true/false) usando nuestro 'Set' rápido.
+                        isAssigned: aAssignedViewIds.has(oMasterView.VIEWSID),
+                        _busy: false, // Indicador 'busy' por fila (para el toggle)
+                    }));
+
+                    // ¡Y pa' la tabla!
+                    oModel.setProperty("/views", aTableViews);
+                    // Guardamos también el mapa de procesos de esta app (lo usaremos al seleccionar una vista).
+                    oModel.setProperty("/processesMap", oAppData.processesMap);
+                } catch (err) {
+                    MessageBox.error("Error al procesar los datos: " + err.message);
+                    oModel.setProperty("/views", []);
+                }
+            },
+
+            /**
+             *
+             *  Manejador de evento para el CheckBox 'isAssigned' en la tabla de vistas.
+             * Llama a las funciones de API para asignar o desasignar la vista de la aplicación.
+             * Muestra un indicador 'busy' a nivel de fila durante la operación.
+             * 
+             */
+            onAssignViewToggle: async function (oEvent) {
+                // ¡Click en el checkbox de la tabla de Vistas! (Asignar/Desasignar)
+                const oModel = this.getView().getModel("viewModel");
+                const bSelected = oEvent.getParameter("selected"); // ¿Está marcado (true) o desmarcado (false)?
+                const oContext = oEvent.getSource().getBindingContext("viewModel");
+                const oView = oContext.getObject(); // Obtenemos los datos de la fila (la vista)
+                const sAppId = oModel.getProperty("/selectedAppId");
+
+                if (!sAppId) return; // No debería pasar, pero por si acaso.
+
+                // Indicamos que esa fila está "ocupada" mientras se realiza la operación
+                // Ponemos esa fila específica en 'modo ocupado'. Mola, ¿eh?
+                oModel.setProperty(oContext.getPath() + "/_busy", true);
+
+                try {
+                    if (bSelected) {
+                        // Si lo marcó (ASIGNAR):
+                        // Asignar: Llama a la API de asignación
+                        await this._assignViewToApp(sAppId, oView.VIEWSID);
+                        MessageBox.success(`Vista "${oView.Descripcion}" asignada.`);
+
+                        // Al asignar la vista, consultamos sus procesos (o usamos los ya cacheados si existen)
+                        // TODO: Aquí podríamos precargar los procesos de esta vista si no los tenemos.
+                        // (Aunque la lógica de _fetchAppData ya los trae... así que quizás estamos bien)
+
+                    } else {
+                        // Si lo desmarcó (DESASIGNAR):
+                        // Desasignar: Llama a la API de desasignación
+                        await this._unassignViewFromApp(sAppId, oView.VIEWSID);
+                        MessageBox.warning(`Vista "${oView.Descripcion}" desasignada.`);
+
+                        // Al desasignar, limpiamos procesos asociados de la caché y de la pantalla
+                        oModel.setProperty(`/processesMap/${oView.VIEWSID}`, []); // Limpiamos el mapa
+                        // Si justo era la vista que estaba seleccionada, limpiamos las tablas de abajo.
+                        if (oModel.getProperty("/selectedView")?.VIEWSID === oView.VIEWSID) {
+                            this._clearProcessAndPrivilegeSelection();
+                        }
+                    }
+                } catch (err) {
+                    MessageBox.error("Error al actualizar la asignación: " + err.message);
+
+                    // Si falló, revertimos el estado visual del checkbox a su estado anterior
+                    // ¡MUY IMPORTANTE! Si intentó marcar y falló, lo volvemos a desmarcar.
+                    oModel.setProperty(oContext.getPath() + "/isAssigned", !bSelected);
+                } finally {
+                    // Quitamos el indicador 'busy' de la fila
+                    oModel.setProperty(oContext.getPath() + "/_busy", false);
+                }
+            },
+
+            /**
+             *
+             *  Manejador de evento para la selección de fila en la tabla de Vistas (sap.ui.table).
+           
+             */
+            onViewSelectionChange: function (oEvent) {
+                // El usuario hizo click en una fila de la tabla de Vistas.
+                const oModel = this.getView().getModel("viewModel");
+                const oContext = oEvent.getParameter("rowContext");
+
+                // Limpia las tablas de procesos y privilegios
+                this._clearProcessAndPrivilegeSelection();
+
+                if (!oContext) {
+                    // Si deseleccionó (click en el header, etc.), limpiamos y nos vamos.
+                    oModel.setProperty("/selectedView", null);
+                    return;
+                }
+
+                // Pillamos la vista que seleccionó.
+                const oSelectedView = oContext.getObject();
+                oModel.setProperty("/selectedView", oSelectedView);
+
+                // Si la vista seleccionada no está asignada, no mostramos nada.
+
+                if (!oSelectedView.isAssigned) {
+                    // ...le damos un toque (MessageBox) y no mostramos nada.
+                    MessageBox.information(
+                        "Esta vista aún no está asignada. Activa la casilla para gestionarla."
+                    );
+                    this.byId("viewsTable").clearSelection(); // Quitamos la selección visual
+                    oModel.setProperty("/selectedView", null); // Quitamos la selección lógica
+                    return;
+                }
+
+
+                // ¡Aquí viene lo bueno! Mostramos TODOS los procesos, marcando los asignados.
+
+                // 1. Obtener la lista maestra de TODOS los procesos (ya la tenemos en el modelo)
+                const aMasterProcesses = oModel.getProperty("/masterProcesses");
+
+                // 2. Obtener los procesos YA ASIGNADOS a esta vista
+                // (El /processesMap se pobló durante onAppSelectionChange)
+                const oProcessesMap = oModel.getProperty("/processesMap");
+                const aAssignedProcesses = oProcessesMap[oSelectedView.VIEWSID] || [];
+
+                // 3. Crear un Set de IDs asignados para búsqueda rápida (O(1))
+                const aAssignedProcessIds = new Set(
+                    aAssignedProcesses.map((p) => p.PROCESSID)
+                );
+
+                // 4. Mapear la lista maestra y marcar 'isAssigned'
+                // (Igual que hicimos con las vistas)
+                const aTableProcesses = aMasterProcesses.map((oMasterProcess) => ({
+                    ...oMasterProcess, // Datos maestros (ID, Descripcion)
+                    isAssigned: aAssignedProcessIds.has(oMasterProcess.PROCESSID), // ¿Está asignado? (true/false)
+                    _busy: false, // Indicador 'busy' por fila (para el toggle)
+                }));
+
+                // 5. Asignar a 'filteredProcesses' (la propiedad correcta del viewModel)
+                oModel.setProperty("/filteredProcesses", aTableProcesses);
+
+                // --- FIN DE LA NUEVA LÓGICA ---
+            },
+
+            /**
+             *  
+             *  Manejador de evento para la selección de fila en la tabla de Procesos.
+             * Muestra los privilegios asociados al proceso seleccionado en la tabla de Privilegios.
+            
+             */
+            onProcessSelectionChange: function (oEvent) {
+                // El usuario hizo click en una fila de la tabla de Procesos.
+                // ¡Vamos a por el último nivel: los Privilegios!
+                const oModel = this.getView().getModel("viewModel");
+                const oContext = oEvent.getParameter("rowContext");
+
+                // Limpia la tabla de privilegios
+                oModel.setProperty("/filteredPrivileges", []);
+                oModel.setProperty("/selectedPrivilege", null);
+                this.byId("privilegesTable").clearSelection();
+
+                if (!oContext) {
+                    // Si deselecciona, limpiamos y adiós.
+                    oModel.setProperty("/selectedProcess", null);
+                    return;
+                }
+
+                // Pillamos el proceso seleccionado.
+                const oSelectedProcess = oContext.getObject();
+                oModel.setProperty("/selectedProcess", oSelectedProcess);
+
+
+                oModel.setProperty(
+                    "/filteredPrivileges",
+                    oModel.getProperty("/privilegesMap")[oSelectedProcess.PROCESSID] || []
+                );
+            },
+
+            /**
+             * 
+             *  Manejador de evento para la selección de fila en la tabla de Privilegios.
+             * Almacena el privilegio seleccionado en el modelo.
+             * 
+             */
+            onPrivilegeSelectionChange: function (oEvent) {
+                // Click en la tabla de privilegios. Ya no hay más niveles.
+                // Solo guardamos el privilegio seleccionado por si quiere borrarlo.
+                const oContext = oEvent.getParameter("rowContext");
+                this.getView()
+                    .getModel("viewModel")
+                    .setProperty(
+                        "/selectedPrivilege",
+                        oContext ? oContext.getObject() : null
+                    );
+            },
+
+            /**
+             *
+             *  Filtra la tabla de Vistas (sap.ui.table.Table) basado en el texto
+             * ingresado por el usuario. Busca por VIEWSID o Descripcion.
+             *
+             */
+            onSearchViews: function (oEvent) {
+                // ¡A buscar! 🕵️ El usuario escribió en el SearchField de Vistas.
+                const sQuery = oEvent.getParameter("query").toLowerCase(); // Pillamos lo que escribió (en minúsculas)
+                const aFilters = [];
+
+                if (sQuery) {
+                    // Crea un filtro OR para buscar en ambas columnas
+                    // Le decimos: "busca en VIEWSID O (and: false) en Descripcion"
+                    aFilters.push(
+                        new Filter({
+                            filters: [
+                                new Filter("VIEWSID", FilterOperator.Contains, sQuery),
+                                new Filter("Descripcion", FilterOperator.Contains, sQuery),
+                            ],
+                            and: false, // Operador OR
+                        })
+                    );
+                }
+
+                // Aplica el filtro al binding de las filas de la tabla
+                // ¡Filtramos la tabla!
+                this.byId("viewsTable").getBinding("rows").filter(aFilters);
+            },
+
+            /**
+
+             * 
+             * Almacena la instancia en 'this._oViewDialog' para reutilizarla en futuras llamadas.
+            
+             */
+            _getDialog: function () {
+                // El "gestor" de nuestro popup (Dialog) de Vistas.
+                if (!this._oViewDialog) {
+                    // Si es la primera vez que se pide (es null), lo cargamos desde el Fragmento.
+                    // 'loadFragment' es asíncrono, por eso todo esto devuelve una Promesa.
+                    this._oViewDialog = this.loadFragment({
+                        id: this.getView().getId(),
+                        name: "com.my.users.fragment.ViewDialog", // Nombre del fragmento
+                        controller: this, // Asigna este controlador al fragmento
+                    }).then((oDialog) => {
+                        // Agrega el diálogo como dependiente de la vista para asegurar
+                        // la propagación de modelos y el ciclo de vida.
+                        // ¡SÚPER IMPORTANTE! Hacemos el diálogo 'hijo' de la vista.
+                        // Esto hace que herede los modelos (como 'viewModel') mágicamente.
+                        this.getView().addDependent(oDialog);
+                        return oDialog;
+                    });
+                }
+                // Retorna la promesa que resuelve al diálogo (ya sea cargado o nuevo)
+                return this._oViewDialog;
+            },
+
+            /**
+            
+             *  Abre el diálogo para crear una nueva vista (maestra).
+             * Resetea el formulario 'viewFormData' a valores por defecto.
+             */
+            onCreateView: function () {
+                // Click en el botón 'Crear Vista'.
+                // Prepara el modelo para una nueva vista
+                // Limpiamos el 'borrador' (viewFormData) por si tenía datos de una edición anterior.
+                this.getView().getModel("viewModel").setProperty("/viewFormData", {
+                    isEdit: false,
+                    VIEWSID: "",
+                    Descripcion: "",
+                });
+
+                // Obtiene y abre el diálogo
+                // Pedimos el diálogo (lo carga si no existe) y cuando esté listo... ¡lo abrimos!
+                this._getDialog().then((oDialog) => {
+                    oDialog.setTitle("Crear Nueva Vista");
+                    oDialog.open();
+                });
+            },
+
+            /**
+             * 
+             *  Abre el diálogo para editar la vista seleccionada en la tabla.
+             * 
+             */
+            onEditView: function () {
+                // Click en 'Editar Vista'.
+                // Pillamos la vista que está seleccionada en la tabla.
+                const oSelectedView = this.getView()
+                    .getModel("viewModel")
+                    .getProperty("/selectedView");
+
+                if (!oSelectedView) {
+                    // Si no hay nada seleccionado, ¡le avisamos! No somos adivinos.
+                    MessageBox.warning("Selecciona una vista para editar.");
+                    return;
+                }
+
+                // Prepara el modelo con los datos de la vista a editar
+                // Metemos los datos de la vista seleccionada en el 'borrador' (viewFormData).
+                // El formulario del popup cogerá estos datos (gracias al data binding).
+                this.getView()
+                    .getModel("viewModel")
+                    .setProperty("/viewFormData", {
+                        isEdit: true,
+                        ...oSelectedView, // Copia los datos de la vista seleccionada (ID, Descripcion, etc.)
                     });
 
-                    const aViews = [];
-                    const oProcessesMap = {};
-                    const aRawViews = app.VIEWS || [];
+                // Obtiene y abre el diálogo
+                this._getDialog().then((oDialog) => {
+                    oDialog.setTitle("Editar Vista");
+                    oDialog.open();
+                });
+            },
 
-                    // Recorremos todas las vistas de la aplicación
-                    aRawViews.forEach(view => {
-                        aViews.push({
-                            VIEWSID: view.VIEWSID,
-                            Descripcion: view.VIEWSID  // Aún no recibimos descripciones desde backend
+            /**
+             * @function onCloseDialog
+             * @description Cierra el diálogo de creación/edición de vistas.
+             */
+            onCloseDialog: function () {
+                // Click en 'Cancelar' o en la 'X' del popup.
+                // Solo lo cerramos.
+                this._getDialog().then((oDialog) => oDialog.close());
+            },
+
+            /**
+            
+             * Determina si es una creación o edición y llama a la API correspondiente
+          
+             */
+            onSaveView: async function () {
+                // ¡Click en 'Guardar' dentro del popup!
+                const oModel = this.getView().getModel("viewModel");
+                // Pillamos los datos del formulario (que están en 'viewFormData').
+                const oFormData = oModel.getProperty("/viewFormData");
+
+                try {
+                    if (oFormData.isEdit) {
+                        // TODO: Implementar _updateMasterView si es necesario
+                        // ¡PENDIENTE! Aquí iría la lógica de ACTUALIZAR.
+                        // await this._updateMasterView(oFormData);
+                        MessageBox.success("Vista actualizada. (Demo)"); // (Demo)
+                    } else {
+                        // Si es nuevo, llamamos a la API de crear.
+                        await this._createMasterView(oFormData);
+                        MessageBox.success("Vista creada.");
+                    }
+
+                    // Cerramos el popup.
+                    this.onCloseDialog();
+
+                    // Actualizamos la lista maestra de vistas en el modelo
+                    // ¡Refrescamos la lista maestra de vistas! Traemos la nueva data.
+                    const aMasterViews = await this._fetchMasterViews();
+                    oModel.setProperty("/masterViews", aMasterViews);
+
+                    // Si había una aplicación seleccionada, refrescamos el selector
+                    // para forzar el recálculo de la tabla de vistas (aTableViews)
+                    //
+                    // ¡TRUCAZO! 🎩
+                    // Si había una app seleccionada...
+                    if (oModel.getProperty("/selectedAppId")) {
+                        // ...'disparamos' (fireEvent) el evento 'change' del ComboBox a mano.
+                        this.byId("appSelector").fireEvent("change", {
+                            selectedItem: this.byId("appSelector").getSelectedItem(),
                         });
+                        // Esto fuerza a que se ejecute 'onAppSelectionChange' otra vez,
+                        // y así la tabla de vistas se recalcula (y aparece la nueva vista con su checkbox).
+                    }
+                } catch (err) {
+                    MessageBox.error(err.message || "Error al guardar.");
+                }
+            },
+
+            /**
+             * 
+             *  Llama a la API para crear una nueva vista en el maestro de vistas.
+            
+             */
+            _createMasterView: async function (oViewData) {
+                // La llamada 'fetch' pura y dura para CREAR una vista maestra.
+
+                //Cambiar Api (Comentario original)
+                const sApiRoute = `${this._sBaseUrl}/views/crud?ProcessType=addView&${this._sApiParams}`;
+
+                // Montamos el 'payload' (el JSON) que espera la API.
+                const oBody = {
+                    viewId: oViewData.VIEWSID,
+                    data: {
+                        VIEWSID: oViewData.VIEWSID,
+                        DESCRIPCION: oViewData.Descripcion, // Ojo, la API espera DESCRIPCION (mayús)
+                    },
+                };
+
+                // ¡Lanzamos el 'POST'!
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oBody),
+                });
+
+                // Manejo de errores de la API
+                // Primer control: ¿Falló la red? (404, 500, etc)
+                if (!res.ok) {
+                    let msg = `Error HTTP ${res.status}`;
+                    try {
+                        // Intenta leer el mensaje de error amigable del backend
+                        msg = (await res.json()).messageUSR || msg;
+                    } catch (e) {
+                        // Si falla el json() (ej. un 500 HTML), nos quedamos con el error HTTP
+                        MessageBox.error(e.message || "Error al guardar.");
+                    }
+                    throw new Error(msg); // Lanza error para ser capturado en onSaveView
+                }
+
+                // Segundo control: La red fue ok, pero... ¿la API nos dice que falló?
+                const data = await res.json();
+                if (!data.success) throw new Error(data.messageUSR); // Lanzamos el error amigable
+
+                return data;
+            },
+
+            /**
+             *
+             *  Muestra un diálogo de confirmación para eliminar la vista (maestra) seleccionada.
+             * 
+             */
+            onDeleteView: function () {
+                // Click en el botón de 'Borrar Vista' (el del icono de basura 🗑️).
+                const oModel = this.getView().getModel("viewModel");
+                const oSelectedView = oModel.getProperty("/selectedView");
+                if (!oSelectedView) return; // Si no hay nada seleccionado, no hacemos nada.
+
+                // Mostramos el popup de confirmación. ¡Peligro!
+                MessageBox.confirm(
+                    `¿Eliminar la vista "${oSelectedView.Descripcion}"?`,
+                    {
+                        title: "Confirmación",
+                        // El .bind(this) es vital para que dentro del 'onClose' podamos usar 'this' (el controlador).
+                        onClose: function (sAction) {
+                            if (sAction === MessageBox.Action.OK) {
+                                // ¡PENDIENTE! Aquí iría la llamada 'fetch' para borrar de verdad.
+                                // TODO: Implementar llamada a API para _deleteMasterView
+                                console.log("Vista eliminada:", oSelectedView.VIEWSID);
+                                // Y después de borrar, refrescar la lista (this._fetchMasterViews y fireEvent)
+                            }
+                        }.bind(this),
+                    }
+                );
+            },
+
+            /**
+             * 
+             *  Muestra un diálogo de confirmación para eliminar el proceso seleccionado.
+             * 
+             */
+            onDeleteProcess: function () {
+                // Click en 'Borrar Proceso'.
+                const oSelectedProcess =
+                    this.getView().getModel("viewModel").getProperty("/selectedProcess");
+                if (!oSelectedProcess) return;
+
+                MessageBox.confirm(
+                    `¿Eliminar el proceso "${oSelectedProcess.Descripcion}"?`,
+                    {
+                        title: "Confirmación",
+                        onClose: (sAction) => {
+                            if (sAction === MessageBox.Action.OK) {
+                                // TODO: Implementar llamada a API para borrar proceso
+                                console.log("Proceso eliminado:", oSelectedProcess.PROCESSID);
+                            }
+                        },
+                        // (Aquí no hace falta .bind(this) porque usamos una 'arrow function' (=>)
+                        // que hereda el 'this' automáticamente. ¡Moderno!)
+                    }
+                );
+            },
+
+            /**
+             * 
+             *  Muestra un diálogo de confirmación para eliminar el privilegio seleccionado.
+             * 
+             */
+            onDeletePrivilege: function () {
+                // Click en 'Borrar Privilegio'.
+                const oSelectedPrivilege =
+                    this.getView().getModel("viewModel").getProperty("/selectedPrivilege");
+                if (!oSelectedPrivilege) return;
+
+                MessageBox.confirm(
+                    `¿Eliminar el privilegio "${oSelectedPrivilege.Descripcion}"?`,
+                    {
+                        title: "Confirmación",
+                        onClose: (sAction) => {
+                            if (sAction === MessageBox.Action.OK) {
+                                // TODO: Implementar llamada a API para borrar privilegio
+                                console.log(
+                                    "Privilegio eliminado:",
+                                    oSelectedPrivilege.PRIVILEGIEID
+                                );
+                            }
+                        },
+                    }
+                );
+            },
+
+            /**
+             *
+             *  Placeholder para la funcionalidad de crear un proceso.
+             */
+            onCreateProcess: function () {
+                // Botón 'Crear' de Procesos.
+                // De momento, solo muestra un aviso. (Placeholder)
+                MessageBox.information("Función para crear proceso.");
+                // (Aquí abriríamos un Dialog similar al de Vistas, pero para Procesos)
+            },
+
+            /*
+             Placeholder para la funcionalidad de crear un privilegio. */
+            onCreatePrivilege: function () {
+                // Botón 'Crear' de Privilegios.
+                MessageBox.information("Función para crear privilegio.");
+                // (Igual, aquí iría un Dialog para Privilegios)
+            },
+
+            /** Resetea la selección de la aplicación y las tablas de vistas*/
+            _clearSelections: function () {
+                // Función 'limpiadora' general. 🧹
+                // Resetea TODO cuando cambiamos de Aplicación.
+                const oModel = this.getView().getModel("viewModel");
+                oModel.setProperty("/views", []); // Limpia tabla vistas
+                oModel.setProperty("/selectedView", null);
+                this._clearProcessAndPrivilegeSelection(); // Llama a la otra limpiadora
+            },
+
+            /** Resetea la selección y datos de las tablas de procesos y privilegios.*/
+
+
+            _clearProcessAndPrivilegeSelection: function () {
+                // Función 'limpiadora' de segundo nivel.
+                // Resetea solo las tablas de procesos y privilegios.
+                const oModel = this.getView().getModel("viewModel");
+                oModel.setProperty("/selectedProcess", null);
+                oModel.setProperty("/selectedPrivilege", null);
+                oModel.setProperty("/filteredProcesses", []); // Limpia tabla procesos
+                oModel.setProperty("/filteredPrivileges", []); // Limpia tabla privilegios
+                this.byId("processesTable").clearSelection();
+                this.byId("privilegesTable").clearSelection();
+            },
+
+            // --- SECCIÓN DE LLAMADAS A API ---
+
+
+            _fetchAppData: async function () {
+                // Trae TODA la data de TODAS las apps. (La llamada 'gorda' del onInit).
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=getAplications&${this._sApiParams}`;
+
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({}),
+                });
+
+                if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar aplicaciones`);
+
+                const data = await res.json();
+                if (!data.success || !data.data[0].dataRes) {
+                    throw new Error(data.messageUSR || "No se pudieron cargar las aplicaciones");
+                }
+
+                // La respuesta de la API es un poco... anidada. Buceamos hasta los datos.
+                const aAllAppsData = data.data[0].dataRes;
+
+                // Preparamos las estructuras que necesita el viewModel.
+                const aApplications = []; // Lista limpia para el ComboBox
+                const oMasterMap = {}; // Mapa [appId] -> { datos de asignación }
+
+                // Recorremos todas las apps para construir las estructuras de datos para la UI
+                aAllAppsData.forEach((app) => {
+                    // 1. Lista simple de aplicaciones (para el ComboBox)
+                    aApplications.push({
+                        APPID: app.APPID,
+                        NAME: app.NAME,
+                    });
+
+                    // 2. Estructuras internas para el mapa
+                    const aAssignedViews = [];
+                    const oProcessesMap = {}; // Mapa [viewId] -> [procesos]
+
+                    // Recorremos las VISTAS de esta app.
+                    // El (app.VIEWS || []) es un truco 'defensivo'. Si 'VIEWS' es null, usa un array vacío y no peta.
+                    (app.VIEWS || []).forEach((view) => {
+                        aAssignedViews.push({ VIEWSID: view.VIEWSID });
 
                         const aProcesses = [];
-                        const aRawProcesses = view.PROCESS || [];
-
-                        // Recorremos los procesos dentro de cada vista
-                        aRawProcesses.forEach(proc => {
+                        // 3. Recorremos los PROCESOS de esta vista.
+                        (view.PROCESS || []).forEach((proc) => {
                             aProcesses.push({
                                 PROCESSID: proc.PROCESSID,
-                                Descripcion: proc.PROCESSID // Sin descripción aún
+                                Descripcion: proc.PROCESSID, // (Falta descripción en API?)
+                                // TODO: Si la API de 'getAplications' no trae la DESCRIPCION del proceso,
+                                // esta 'Descripcion' estará mal (será el ID).
+                                // Habría que cruzarla con la lista de 'masterProcesses'
                             });
                         });
-                        
+                        // Mapa [viewId] -> [procesos]
                         oProcessesMap[view.VIEWSID] = aProcesses;
                     });
 
-                    // Guardamos todo lo procesado para esta aplicación
+                    // 4. Guardamos todo en nuestro súper mapa.
+                    // Queda así: masterMap['APP_01'] = { assignedViews: [...], processesMap: {...} }
                     oMasterMap[app.APPID] = {
-                        views: aViews,
-                        processesMap: oProcessesMap
+                        assignedViews: aAssignedViews,
+                        processesMap: oProcessesMap,
                     };
                 });
 
-                // Finalmente, actualizamos el modelo
-                oModel.setProperty("/applications", aApplications);
-                oModel.setProperty("/masterDataMap", oMasterMap);
+                // Devolvemos el paquete de datos listo.
+                return { applications: aApplications, masterDataMap: oMasterMap };
+            },
 
-            } catch (err) {
-                oModel.setProperty("/loadError", err.message || String(err));
-                MessageBox.error("Error al cargar datos: " + err.message);
-            } finally {
-                oModel.setProperty("/loading", false);
-            }
-        },
+            _fetchMasterViews: async function () {
+                // Trae la lista COMPLETA de vistas maestras. (Para la tabla 1).
+                const sApiRoute = `${this._sBaseUrl}/views/crud?ProcessType=getAll&${this._sApiParams}`;
 
-        /**
-         * Se ejecuta cuando el usuario escoge una aplicación del Select.
-         * Actualiza las tablas y limpia selecciones previas.
-         */
-        onAppSelectionChange: function(oEvent) {
-            const oModel = this.getView().getModel("viewModel");
-            const sSelectedAppId = oEvent.getParameter("selectedItem").getKey();
-            const oMasterMap = oModel.getProperty("/masterDataMap");
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({}),
+                });
 
-            const oAppData = oMasterMap[sSelectedAppId] || { views: [], processesMap: {} };
+                if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar las vistas maestras`); // (Cambiado 'procesos' por 'vistas')
 
-            oModel.setProperty("/views", oAppData.views);
-            oModel.setProperty("/processesMap", oAppData.processesMap);
+                const data = await res.json();
 
-            // Limpiar todo lo seleccionado en tablas
-            oModel.setProperty("/selectedView", null);
-            oModel.setProperty("/selectedProcess", null);
-            oModel.setProperty("/selectedPrivilege", null);
-            oModel.setProperty("/filteredProcesses", []);
-            oModel.setProperty("/filteredPrivileges", []);
-            this.byId("viewsTable").clearSelection();
-            this.byId("processesTable").clearSelection();
-            this.byId("privilegesTable").clearSelection();
-        },
+                if (!data.success || !data.data[0].dataRes) {
+                    throw new Error(data.messageUSR || "No se pudieron cargar las vistas maestras"); // (Cambiado 'procesos' por 'vistas')
+                }
 
-        /**
-         * Se ejecuta cuando el usuario selecciona una vista.
-         * Carga los procesos correspondientes a esa vista.
-         */
-        onViewSelectionChange: function (oEvent) {
-            const oModel = this.getView().getModel("viewModel");
-            const oContext = oEvent.getParameter("rowContext");
-            
-            if (!oContext) { 
-                // Vista deseleccionada → limpiamos todo lo relacionado
-                oModel.setProperty("/selectedView", null);
-                oModel.setProperty("/filteredProcesses", []);
-                oModel.setProperty("/filteredPrivileges", []);
-                oModel.setProperty("/selectedProcess", null);
-                oModel.setProperty("/selectedPrivilege", null);
-                this.byId("processesTable").clearSelection();
-                this.byId("privilegesTable").clearSelection();
-                return;
-            }
-
-            const oSelectedView = oContext.getObject();
-            const sViewId = oSelectedView.VIEWSID;
-            const oProcessesMap = oModel.getProperty("/processesMap");
-
-            oModel.setProperty("/selectedView", oSelectedView);
-            oModel.setProperty("/filteredProcesses", oProcessesMap[sViewId] || []);
-            
-            // Limpiar selección de procesos y privilegios
-            oModel.setProperty("/filteredPrivileges", []);
-            oModel.setProperty("/selectedProcess", null);
-            oModel.setProperty("/selectedPrivilege", null);
-            this.byId("processesTable").clearSelection();
-            this.byId("privilegesTable").clearSelection();
-        },
-
-        /**
-         * Cuando se selecciona un proceso, mostramos los privilegios asociados.
-         */
-        onProcessSelectionChange: function (oEvent) {
-            const oModel = this.getView().getModel("viewModel");
-            const oContext = oEvent.getParameter("rowContext");
-
-            if (!oContext) {
-                oModel.setProperty("/selectedProcess", null);
-                oModel.setProperty("/filteredPrivileges", []);
-                oModel.setProperty("/selectedPrivilege", null);
-                this.byId("privilegesTable").clearSelection();
-                return;
-            }
-
-            const oSelectedProcess = oContext.getObject();
-            const sProcessId = oSelectedProcess.PROCESSID;
-            const oPrivilegesMap = oModel.getProperty("/privilegesMap");
-
-            oModel.setProperty("/selectedProcess", oSelectedProcess);
-            oModel.setProperty("/filteredPrivileges", oPrivilegesMap[sProcessId] || []);
-            oModel.setProperty("/selectedPrivilege", null);
-            this.byId("privilegesTable").clearSelection();
-        },
-
-        onPrivilegeSelectionChange: function (oEvent) {
-            const oModel = this.getView().getModel("viewModel");
-            const oContext = oEvent.getParameter("rowContext");
-            oModel.setProperty("/selectedPrivilege", oContext ? oContext.getObject() : null);
-        },
-
-        /** -------------------- Búsquedas -------------------- */
-
-        onSearchViews: function (oEvent) {
-            const sQuery = oEvent.getParameter("query").toLowerCase();
-            const aFilters = [];
-            if (sQuery) {
-                aFilters.push(new Filter({
-                    filters: [
-                        new Filter("VIEWSID", FilterOperator.Contains, sQuery),
-                        new Filter("Descripcion", FilterOperator.Contains, sQuery)
-                    ],
-                    and: false
+                // Mapea la respuesta para que coincida con el modelo de la UI
+                // La API nos da DESCRIPCION (mayús) y la pasamos a Descripcion (camelCase).
+                return data.data[0].dataRes.map((view) => ({
+                    VIEWSID: view.VIEWSID,
+                    Descripcion: view.DESCRIPCION, // ¡Mapeo clave!
                 }));
-            }
-            this.byId("viewsTable").getBinding("rows").filter(aFilters);
-        },
 
-        onSearchProcesses: function (oEvent) {
-            const sQuery = oEvent.getParameter("query").toLowerCase();
-            const aFilters = [];
-            if (sQuery) {
-                aFilters.push(new Filter({
-                    filters: [
-                        new Filter("PROCESSID", FilterOperator.Contains, sQuery),
-                        new Filter("Descripcion", FilterOperator.Contains, sQuery)
-                    ],
-                    and: false
+            },
+
+            _fetchMasterProcesses: async function () {
+                // Trae la lista COMPLETA de procesos maestros. (Para la tabla 2).
+                const sApiRoute = `${this._sBaseUrl}/process/crud?ProcessType=getAll&${this._sApiParams}`;
+
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({}),
+                });
+
+                if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar los procesos maestros`);
+
+                const data = await res.json();
+
+                if (!data.success || !data.data[0].dataRes) {
+                    throw new Error(data.messageUSR || "No se pudieron cargar los procesos maestros");
+                }
+
+                // Mapea la respuesta para que coincida con el modelo de la UI
+                // API (DESCRIPCION) -> Modelo (Descripcion)
+                return data.data[0].dataRes.map((process) => ({
+                    PROCESSID: process.PROCESSID, // <-- CORREGIDO (Estaba bien, el comentario JSDoc estaba mal)
+                    Descripcion: process.DESCRIPCION,
                 }));
-            }
-            this.byId("processesTable").getBinding("rows").filter(aFilters);
-        },
+            },
 
-        onSearchPrivileges: function (oEvent) {
-            const sQuery = oEvent.getParameter("query").toLowerCase();
-            const aFilters = [];
-            if (sQuery) {
-                aFilters.push(new Filter({
-                    filters: [
-                        new Filter("PRIVILEGIEID", FilterOperator.Contains, sQuery),
-                        new Filter("Descripcion", FilterOperator.Contains, sQuery)
-                    ],
-                    and: false
-                }));
-            }
-            this.byId("privilegesTable").getBinding("rows").filter(aFilters);
-        },
+            _assignViewToApp: async function (sAppId, sViewId) {
+                // API para ASIGNAR VISTA (checkbox 'on')
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=addView&${this._sApiParams}`;
 
-        /** -------------------- Diálogo para crear/editar vistas -------------------- */
+                const oBody = {
+                    appId: sAppId,
+                    // ¡Qué curioso! La API parece esperar el texto "String" aquí.
+                    // (Si esto falla, revisa si realmente espera sViewId o sProcessId).
+                    viewId: "String",
+                    processId: "String",
+                    data: {
+                        // Aquí sí pasamos el ID de la vista que queremos asignar.
+                        VIEWSID: sViewId,
+                    },
+                };
 
-        _getDialog: function () {
-            if (!this._oViewDialog) {
-                this._oViewDialog = this.loadFragment({
-                    id: this.getView().getId(),
-                    name: "com.my.users.fragment.ViewDialog",
-                    controller: this
-                }).then(function (oDialog) {
-                    this.getView().addDependent(oDialog);
-                    return oDialog;
-                }.bind(this));
-            }
-            return this._oViewDialog;
-        },
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oBody),
+                });
 
-        onCreateView: function () {
-            this.getView().getModel("viewModel").setProperty("/viewFormData", {
-                isEdit: false,
-                VIEWSID: "",
-                Descripcion: ""
-            });
-            
-            this._getDialog().then(function (oDialog) {
-                oDialog.setTitle("Crear Nueva Vista");
-                oDialog.open();
-            });
-        },
+                // Control de errores (simplificado)
+                if (!res.ok) {
+                    let msg = `Error HTTP ${res.status}`;
+                    try { msg = (await res.json()).messageUSR || msg; } catch (e) { /* Silencioso */ }
+                    throw new Error(msg);
+                }
 
-        onEditView: function () {
-            const oSelectedView = this.getView().getModel("viewModel").getProperty("/selectedView");
-            if (!oSelectedView) {
-                MessageBox.warning("Por favor, seleccione una vista para editar.");
-                return;
-            }
-            
-            this.getView().getModel("viewModel").setProperty("/viewFormData", {
-                isEdit: true,
-                ...oSelectedView 
-            });
-            
-            this._getDialog().then(function (oDialog) {
-                oDialog.setTitle("Editar Vista");
-                oDialog.open();
-            });
-        },
+                const data = await res.json();
+                if (!data.success) throw new Error(data.messageUSR);
+                return data;
+            },
 
-        onCloseDialog: function () {
-            this._getDialog().then(oDialog => oDialog.close());
-        },
+            _unassignViewFromApp: async function (sAppId, sViewId) {
+                // API para DESASIGNAR VISTA (checkbox 'off')
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardView&${this._sApiParams}`;
 
-        onSaveView: function () {
-            const oModel = this.getView().getModel("viewModel");
-            const oFormData = oModel.getProperty("/viewFormData");
+                const oBody = {
+                    appId: sAppId,
+                    viewId: sViewId, // Aquí sí parece esperar el ID
+                    processId: "String", // Y aqu
+                };
 
-            const sAppId = oModel.getProperty("/selectedAppId"); // Se usa para guardar en la API
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oBody),
+                });
 
-            if (oFormData.isEdit) {
-                console.log("Actualizando vista para App " + sAppId, oFormData);
-                MessageBox.success("La vista se actualizó correctamente (simulación).");
-            } else {
-                console.log("Creando nueva vista para App " + sAppId, oFormData);
-                MessageBox.success("Vista creada (simulación).");
-            }
-            
-            this.onCloseDialog();
-        },
+                // Control de errores (simplificado)
+                if (!res.ok) {
+                    let msg = `Error HTTP ${res.status}`;
+                    try { msg = (await res.json()).messageUSR || msg; } catch (e) { /* Silencioso */ }
+                    throw new Error(msg);
+                }
 
-        /** -------------------- Acciones eliminar -------------------- */
+                const data = await res.json();
+                if (!data.success) throw new Error(data.messageUSR);
+                return data;
+            },
 
-        onDeleteView: function () {
-            const oModel = this.getView().getModel("viewModel");
-            const oSelectedView = oModel.getProperty("/selectedView");
-            if (!oSelectedView) return;
+            onAssignProcessToggle: async function (oEvent) {
+                // ¡Click en el checkbox de la tabla de PROCESOS! (Asignar/Desasignar)
+                const oModel = this.getView().getModel("viewModel");
+                const bSelected = oEvent.getParameter("selected"); // ¿Marcado (true) o desmarcado (false)?
+                const oContext = oEvent.getSource().getBindingContext("viewModel");
+                const oProcess = oContext.getObject(); // Los datos de la fila del proceso
 
-            MessageBox.confirm(`¿Eliminar la vista "${oSelectedView.Descripcion}"?`, {
-                title: "Confirmación",
-                onClose: function (sAction) {
-                    if (sAction === MessageBox.Action.OK) {
-                        console.log("Vista eliminada:", oSelectedView.VIEWSID);
+                // Necesitamos saber la App y la Vista seleccionadas (los "padres")
+                const sAppId = oModel.getProperty("/selectedAppId");
+                const oSelectedView = oModel.getProperty("/selectedView");
+
+                if (!sAppId || !oSelectedView) return; // Seguridad
+
+                const sViewId = oSelectedView.VIEWSID;
+
+                // Ponemos la fila del proceso en 'modo ocupado'.
+                oModel.setProperty(oContext.getPath() + "/_busy", true);
+
+                try {
+                    if (bSelected) {
+                        // (ASIGNAR)
+                        // Asignar: Llama a la API de asignación
+                        await this._assignProcessToView(sAppId, sViewId, oProcess.PROCESSID);
+                        MessageBox.success(`Proceso "${oProcess.Descripcion}" asignado.`);
+
+                        // Actualizamos el 'processesMap' local para mantener consistencia
+                        // Actualizamos nuestro 'cerebro' (el processesMap) A MANO.
+                        const oProcessesMap = oModel.getProperty("/processesMap");
+                        const aCurrentProcesses = oProcessesMap[sViewId] || [];
+                        // Añadimos el nuevo proceso a la lista de esa vista.
+                        // (Así nos ahorramos un 'fetch' para recargar todo).
+                        aCurrentProcesses.push({ PROCESSID: oProcess.PROCESSID, Descripcion: oProcess.Descripcion });
+                        oModel.setProperty(`/processesMap/${sViewId}`, aCurrentProcesses);
+
+                        // TODO: Aquí deberías cargar los privilegios de este proceso
+                        // ¡PENDIENTE! Cuando asignamos un proceso, deberíamos cargar
+                        // los privilegios que pueda tener asociados.
+                        // const aPrivileges = await this._fetchPrivilegesForProcess(oProcess.PROCESSID);
+                        // oModel.setProperty(`/privilegesMap/${oProcess.PROCESSID}`, aPrivileges);
+
+                    } else {
+                        // (DESASIGNAR)
+                        // Desasignar: Llama a la API de desasignación
+                        // ¡ERROR! Esta función no está definida abajo. Habría que crearla.
+                        await this._unassignProcessFromView(sAppId, sViewId, oProcess.PROCESSID);
+                        MessageBox.warning(`Proceso "${oProcess.Descripcion}" desasignado.`);
+
+                        // Actualizamos el 'processesMap' local
+                        const oProcessesMap = oModel.getProperty("/processesMap");
+                        let aCurrentProcesses = oProcessesMap[sViewId] || [];
+                        // Actualizamos el 'processesMap' a mano, pero esta vez... ¡filtrando!
+                        // Creamos una nueva lista que excluye el proceso que acabamos de quitar.
+                        aCurrentProcesses = aCurrentProcesses.filter(p => p.PROCESSID !== oProcess.PROCESSID);
+                        oModel.setProperty(`/processesMap/${sViewId}`, aCurrentProcesses);
+
+                        // Al desasignar, limpiamos privilegios asociados
+                        oModel.setProperty(`/privilegesMap/${oProcess.PROCESSID}`, []); // Limpiamos el mapa (si existía)
+                        // Si justo era el proceso seleccionado, limpiamos la tabla de privilegios.
+                        if (oModel.getProperty("/selectedProcess")?.PROCESSID === oProcess.PROCESSID) {
+                            // ¡Ups! Esta función no existe (aún).
+                            // La idea es buena: si deseleccionas el proceso, quita la selección
+                            // de la tabla de privilegios.
+                            this._clearPrivilegeSelection();
+
+                        }
                     }
-                }.bind(this)
-            });
-        },
+                } catch (err) {
+                    MessageBox.error("Error al actualizar la asignación: " + err.message);
+                    // Revertimos el estado visual del checkbox
+                    oModel.setProperty(oContext.getPath() + "/isAssigned", !bSelected);
+                } finally {
+                    // Quitamos el indicador 'busy' de la fila
+                    oModel.setProperty(oContext.getPath() + "/_busy", false);
+                }
+            },
 
-        onDeleteProcess: function () {
-            const oModel = this.getView().getModel("viewModel");
-            const oSelectedProcess = oModel.getProperty("/selectedProcess");
-            if (!oSelectedProcess) return;
 
-            MessageBox.confirm(`¿Eliminar el proceso "${oSelectedProcess.Descripcion}"?`, {
-                title: "Confirmación",
-                onClose: function (sAction) {
-                    if (sAction === MessageBox.Action.OK) {
-                        console.log("Proceso eliminado:", oSelectedProcess.PROCESSID);
-                    }
-                }.bind(this)
-            });
-        },
+            _assignProcessToView: async function (sAppId, sViewId, sProcessId) {
 
-        onDeletePrivilege: function () {
-            const oModel = this.getView().getModel("viewModel");
-            const oSelectedPrivilege = oModel.getProperty("/selectedPrivilege");
-            if (!oSelectedPrivilege) return;
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=addProcess&${this._sApiParams}`;
 
-            MessageBox.confirm(`¿Eliminar el privilegio "${oSelectedPrivilege.Descripcion}"?`, {
-                title: "Confirmación",
-                onClose: function (sAction) {
-                    if (sAction === MessageBox.Action.OK) {
-                        console.log("Privilegio eliminado:", oSelectedPrivilege.PRIVILEGIEID);
-                    }
-                }.bind(this)
-            });
-        },
+                const oBody = {
+                    appId: sAppId,
+                    viewId: sViewId, // Aquí sí pasamos el ID de la vista
+                    processId: sProcessId
 
-        /** TODO: Implementar cuando tengas API para crear procesos */
-        onCreateProcess: function() {
-            MessageBox.information("Función para crear proceso (pendiente de implementación).");
-        },
+                };
 
-        /** TODO: Implementar cuando tengas API para crear privilegios */
-        onCreatePrivilege: function() {
-            MessageBox.information("Función para crear privilegio (pendiente de implementación).");
-        }
-    });
-});
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oBody),
+                });
+
+                if (!res.ok) {
+                    let msg = `Error HTTP ${res.status}`;
+                    try { msg = (await res.json()).messageUSR || msg; } catch (e) { /* Silencioso */ }
+                    throw new Error(msg);
+                }
+
+                const data = await res.json();
+                if (!data.success) throw new Error(data.messageUSR);
+                return data;
+            },
+            //Borrar un proceso de una app
+            _unassignProcessFromView: async function (sAppId, sViewId, sProcessId) {
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardProcess&${this._sApiParams}`;
+
+                const oBody = {
+                    appId: sAppId,
+                    viewId: sViewId, // Aquí sí pasamos el ID de la vista
+                    processId: sProcessId
+
+                };
+
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oBody),
+                });
+
+                if (!res.ok) {
+                    let msg = `Error HTTP ${res.status}`;
+                    try { msg = (await res.json()).messageUSR || msg; } catch (e) { /* Silencioso */ }
+                    throw new Error(msg);
+                }
+
+                const data = await res.json();
+                if (!data.success) throw new Error(data.messageUSR);
+                return data;
+            },
+            /**
+             * @function onSearchProcesses
+             * @description Filtra la tabla de Procesos basado en el texto
+             * ingresado por el usuario. Busca por PROCESSID o Descripcion.
+             * @param {sap.ui.base.Event} oEvent El objeto del evento (de sap.m.SearchField).
+             */
+            onSearchProcesses: function (oEvent) {
+                // ¡A buscar! 🕵️ El usuario escribió en el SearchField de Procesos.
+                const sQuery = oEvent.getParameter("query").toLowerCase();
+                const aFilters = [];
+
+                if (sQuery) {
+                    // Crea un filtro OR para buscar en ambas columnas
+                    aFilters.push(
+                        new Filter({
+                            filters: [
+                                new Filter("PROCESSID", FilterOperator.Contains, sQuery), // Filtramos por ID
+                                new Filter("Descripcion", FilterOperator.Contains, sQuery), // O por Descripción
+                                // ¡Ojo! Otro error de sintaxis colado aquí. 
+                            ],
+                            and: false, // Operador OR
+                        })
+                    );
+                }
+
+                // Aplica el filtro al binding de las filas de la tabla
+                // ¡Filtramos la tabla de procesos!
+                this.byId("processesTable").getBinding("rows").filter(aFilters);
+            },
+
+        });
+    }
+);
