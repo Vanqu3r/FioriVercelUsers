@@ -49,7 +49,7 @@
                             mode="None"
                             itemPress=".onSideNavSelection">
 
-                            <GroupHeaderListItem title="Gestión de Usuarios" />
+                            <GroupHeaderListItem title="Ajustes" />
                             <StandardListItem title="Usuarios" icon="sap-icon://employee"
                                 type="Active">
                                 <customData>
@@ -67,7 +67,12 @@
                                     <core:CustomData key="key" value="application" />
                                 </customData>
                             </StandardListItem>
-
+                            <StandardListItem title="Configuracion" icon="sap-icon://settings"
+                                type="Active">
+                                <customData>
+                                    <core:CustomData key="key" value="setting" />
+                                </customData>
+                            </StandardListItem>
                         </List>
                     </Page>
                 </masterPages>

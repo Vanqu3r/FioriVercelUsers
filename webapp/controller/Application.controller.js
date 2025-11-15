@@ -26,14 +26,13 @@ sap.ui.define(
 
             _oViewDialog: null,
 
-       
+
             _sBaseUrl: "http://localhost:3333/api",
 
             _sApiParams: "dbserver=MongoDB&LoggedUser=AGUIZARE",
 
-           
+
             onInit: function () {
-             
 
                 // Modelo que contiene toda la data y el estado de la UI del módulo
                 // Aquí creamos el 'cerebro'  de nuestra vista. Es un modelo JSON (viewModel)
@@ -408,6 +407,16 @@ sap.ui.define(
              * Resetea el formulario 'viewFormData' a valores por defecto.
              */
             onCreateView: function () {
+                const oAppModel = this.getOwnerComponent().getModel("appModel");
+                // 2. Leer el valor MÁS RECIENTE
+                const sDBType = oAppModel.getProperty("/databaseType");
+
+                // 3. Usar el valor actualizado
+                if (sDBType === "MONGODB" || !sDBType) {
+                    console.log("Usando MongoDB");
+                } else {
+                    console.log("Usando COSMOS DB");
+                }
                 // Click en el botón 'Crear Vista'.
                 // Prepara el modelo para una nueva vista
                 // Limpiamos el 'borrador' (viewFormData) por si tenía datos de una edición anterior.
