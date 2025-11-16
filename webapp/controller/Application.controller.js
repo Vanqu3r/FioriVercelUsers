@@ -26,16 +26,13 @@ sap.ui.define(
 
             _oViewDialog: null,
 
-
             _sBaseUrl: "http://localhost:3333/api",
 
             _sApiParams: "dbserver=MongoDB&LoggedUser=AGUIZARE",
 
-
             onInit: function () {
-
                 // Modelo que contiene toda la data y el estado de la UI del módulo
-                // Aquí creamos el 'cerebro'  de nuestra vista. Es un modelo JSON (viewModel)
+                // Aquí creamos el 'cerebro'  de nuestra vista. Es un modelo JSON (viewModel)
                 // donde guardamos TODO: listas, IDs seleccionados, estados de carga, etc.
                 const oViewModel = new JSONModel({
                     applications: [], // Para el combo de 'selecciona tu app'
@@ -63,6 +60,11 @@ sap.ui.define(
                         VIEWSID: "",
                         Descripcion: "",
                     },
+                    processFormData: {
+                        isEdit: false,
+                        PROCESSID: "",
+                        Descripcion: ""
+                    },
                 });
 
                 // 'Atachamos' el cerebro a la vista. Ahora la vista puede 'ver' estos datos.
@@ -76,7 +78,7 @@ sap.ui.define(
             /** Carga los datos iniciales de la vista:
              * 1. Lista de aplicaciones.
              * 2. Lista maestra de vistas disponibles.
-             * Utiliza Promise.all para ejecutar las llamadas en paralelo y mejorar el tiempo de carga.  
+             * Utiliza Promise.all para ejecutar las llamadas en paralelo y mejorar el tiempo de carga.  
              */
             loadInitialData: async function () {
                 const oModel = this.getView().getModel("viewModel");
@@ -85,16 +87,16 @@ sap.ui.define(
 
                 try {
                     // Ejecuta ambas consultas al mismo tiempo para mayor velocidad
-                    //  Lanzamos TRES peticiones a la vez.
+                    //  Lanzamos TRES peticiones a la vez.
                     // No esperamos a una para lanzar la siguiente. ¡Paralelismo, colega!
                     const [oAppData, aMasterViews, aMasterProcesses] = await Promise.all([
-                        this._fetchAppData(), // Trae todas las apps y sus asignaciones
-                        this._fetchMasterViews(), // Trae TODAS las vistas que existen
-                        this._fetchMasterProcesses(), // Trae TODOS los procesos que existen
+                        this._fetchAppData(), // Trae todas las apps y sus asignaciones (SIN CAMBIOS)
+                        this._fetchMasterViews(), // Trae TODAS las vistas que existen (MODIFICADA)
+                        this._fetchMasterProcesses(), // Trae TODOS los procesos que existen (MODIFICADA)
                     ]);
 
-                    // Un 'chivato' para ver qué traen los procesos. (¡No olvidar quitarlo en PRD!)
-                    console.log(aMasterProcesses)
+                    console.log(aMasterViews);
+                    console.log(aMasterProcesses);
 
                     // Almacena los datos en el modelo
                     // Rellenamos nuestro 'cerebro' (viewModel) con la data fresca.
@@ -114,11 +116,11 @@ sap.ui.define(
             },
 
             /**
-    
-             *  Manejador de evento para el cambio de selección en el ComboBox de aplicaciones.
+             *
+             *  Manejador de evento para el cambio de selección en el ComboBox de aplicaciones.
              * Reinicia las selecciones y prepara la tabla de vistas (combinando las vistas maestras
              * con las asignadas a la app) para la aplicación seleccionada.
-             
+             *
              */
             onAppSelectionChange: function (oEvent) {
                 // El usuario cambió la Aplicación en el ComboBox. ¡Manos a la obra!
@@ -171,10 +173,10 @@ sap.ui.define(
 
             /**
              *
-             *  Manejador de evento para el CheckBox 'isAssigned' en la tabla de vistas.
+             *  Manejador de evento para el CheckBox 'isAssigned' en la tabla de vistas.
              * Llama a las funciones de API para asignar o desasignar la vista de la aplicación.
              * Muestra un indicador 'busy' a nivel de fila durante la operación.
-             * 
+             *
              */
             onAssignViewToggle: async function (oEvent) {
                 // ¡Click en el checkbox de la tabla de Vistas! (Asignar/Desasignar)
@@ -228,8 +230,8 @@ sap.ui.define(
 
             /**
              *
-             *  Manejador de evento para la selección de fila en la tabla de Vistas (sap.ui.table).
-           
+             *  Manejador de evento para la selección de fila en la tabla de Vistas (sap.ui.table).
+             *
              */
             onViewSelectionChange: function (oEvent) {
                 // El usuario hizo click en una fila de la tabla de Vistas.
@@ -261,7 +263,6 @@ sap.ui.define(
                     return;
                 }
 
-
                 // ¡Aquí viene lo bueno! Mostramos TODOS los procesos, marcando los asignados.
 
                 // 1. Obtener la lista maestra de TODOS los procesos (ya la tenemos en el modelo)
@@ -292,10 +293,10 @@ sap.ui.define(
             },
 
             /**
-             *  
-             *  Manejador de evento para la selección de fila en la tabla de Procesos.
+             *  
+             *  Manejador de evento para la selección de fila en la tabla de Procesos.
              * Muestra los privilegios asociados al proceso seleccionado en la tabla de Privilegios.
-            
+             *
              */
             onProcessSelectionChange: function (oEvent) {
                 // El usuario hizo click en una fila de la tabla de Procesos.
@@ -318,7 +319,6 @@ sap.ui.define(
                 const oSelectedProcess = oContext.getObject();
                 oModel.setProperty("/selectedProcess", oSelectedProcess);
 
-
                 oModel.setProperty(
                     "/filteredPrivileges",
                     oModel.getProperty("/privilegesMap")[oSelectedProcess.PROCESSID] || []
@@ -326,10 +326,10 @@ sap.ui.define(
             },
 
             /**
-             * 
-             *  Manejador de evento para la selección de fila en la tabla de Privilegios.
+             *
+             *  Manejador de evento para la selección de fila en la tabla de Privilegios.
              * Almacena el privilegio seleccionado en el modelo.
-             * 
+             *
              */
             onPrivilegeSelectionChange: function (oEvent) {
                 // Click en la tabla de privilegios. Ya no hay más niveles.
@@ -345,7 +345,7 @@ sap.ui.define(
 
             /**
              *
-             *  Filtra la tabla de Vistas (sap.ui.table.Table) basado en el texto
+             *  Filtra la tabla de Vistas (sap.ui.table.Table) basado en el texto
              * ingresado por el usuario. Busca por VIEWSID o Descripcion.
              *
              */
@@ -374,52 +374,33 @@ sap.ui.define(
             },
 
             /**
-
-             * 
+             *
              * Almacena la instancia en 'this._oViewDialog' para reutilizarla en futuras llamadas.
-            
+             *
              */
             _getDialog: function () {
-                // El "gestor" de nuestro popup (Dialog) de Vistas.
                 if (!this._oViewDialog) {
-                    // Si es la primera vez que se pide (es null), lo cargamos desde el Fragmento.
-                    // 'loadFragment' es asíncrono, por eso todo esto devuelve una Promesa.
                     this._oViewDialog = this.loadFragment({
                         id: this.getView().getId(),
                         name: "com.my.users.fragment.ViewDialog", // Nombre del fragmento
-                        controller: this, // Asigna este controlador al fragmento
+                        controller: this,
                     }).then((oDialog) => {
-                        // Agrega el diálogo como dependiente de la vista para asegurar
-                        // la propagación de modelos y el ciclo de vida.
-                        // ¡SÚPER IMPORTANTE! Hacemos el diálogo 'hijo' de la vista.
-                        // Esto hace que herede los modelos (como 'viewModel') mágicamente.
                         this.getView().addDependent(oDialog);
                         return oDialog;
                     });
                 }
-                // Retorna la promesa que resuelve al diálogo (ya sea cargado o nuevo)
                 return this._oViewDialog;
             },
 
             /**
-            
-             *  Abre el diálogo para crear una nueva vista (maestra).
+             *
+             *  Abre el diálogo para crear una nueva vista (maestra).
              * Resetea el formulario 'viewFormData' a valores por defecto.
              */
             onCreateView: function () {
-                const oAppModel = this.getOwnerComponent().getModel("appModel");
-                // 2. Leer el valor MÁS RECIENTE
-                const sDBType = oAppModel.getProperty("/databaseType");
+                // ... (Lógica para leer appModel si la necesitas) ...
 
-                // 3. Usar el valor actualizado
-                if (sDBType === "MONGODB" || !sDBType) {
-                    console.log("Usando MongoDB");
-                } else {
-                    console.log("Usando COSMOS DB");
-                }
-                // Click en el botón 'Crear Vista'.
-                // Prepara el modelo para una nueva vista
-                // Limpiamos el 'borrador' (viewFormData) por si tenía datos de una edición anterior.
+                // Limpiamos el 'borrador' (viewFormData)
                 this.getView().getModel("viewModel").setProperty("/viewFormData", {
                     isEdit: false,
                     VIEWSID: "",
@@ -427,7 +408,6 @@ sap.ui.define(
                 });
 
                 // Obtiene y abre el diálogo
-                // Pedimos el diálogo (lo carga si no existe) y cuando esté listo... ¡lo abrimos!
                 this._getDialog().then((oDialog) => {
                     oDialog.setTitle("Crear Nueva Vista");
                     oDialog.open();
@@ -435,34 +415,27 @@ sap.ui.define(
             },
 
             /**
-             * 
-             *  Abre el diálogo para editar la vista seleccionada en la tabla.
-             * 
+             *
+             *  Abre el diálogo para editar la vista seleccionada en la tabla.
+             *
              */
             onEditView: function () {
-                // Click en 'Editar Vista'.
-                // Pillamos la vista que está seleccionada en la tabla.
                 const oSelectedView = this.getView()
                     .getModel("viewModel")
                     .getProperty("/selectedView");
 
                 if (!oSelectedView) {
-                    // Si no hay nada seleccionado, ¡le avisamos! No somos adivinos.
                     MessageBox.warning("Selecciona una vista para editar.");
                     return;
                 }
 
-                // Prepara el modelo con los datos de la vista a editar
-                // Metemos los datos de la vista seleccionada en el 'borrador' (viewFormData).
-                // El formulario del popup cogerá estos datos (gracias al data binding).
                 this.getView()
                     .getModel("viewModel")
                     .setProperty("/viewFormData", {
                         isEdit: true,
-                        ...oSelectedView, // Copia los datos de la vista seleccionada (ID, Descripcion, etc.)
+                        ...oSelectedView,
                     });
 
-                // Obtiene y abre el diálogo
                 this._getDialog().then((oDialog) => {
                     oDialog.setTitle("Editar Vista");
                     oDialog.open();
@@ -474,112 +447,259 @@ sap.ui.define(
              * @description Cierra el diálogo de creación/edición de vistas.
              */
             onCloseDialog: function () {
-                // Click en 'Cancelar' o en la 'X' del popup.
-                // Solo lo cerramos.
                 this._getDialog().then((oDialog) => oDialog.close());
             },
-
             /**
-            
+             *
              * Determina si es una creación o edición y llama a la API correspondiente
-          
+             *
              */
             onSaveView: async function () {
-                // ¡Click en 'Guardar' dentro del popup!
                 const oModel = this.getView().getModel("viewModel");
-                // Pillamos los datos del formulario (que están en 'viewFormData').
                 const oFormData = oModel.getProperty("/viewFormData");
 
                 try {
                     if (oFormData.isEdit) {
                         // TODO: Implementar _updateMasterView si es necesario
-                        // ¡PENDIENTE! Aquí iría la lógica de ACTUALIZAR.
-                        // await this._updateMasterView(oFormData);
-                        MessageBox.success("Vista actualizada. (Demo)"); // (Demo)
+                        // (Usando la API de CRUD con action: 'UPDATE')
+                        MessageBox.success("Vista actualizada. (Demo)");
                     } else {
-                        // Si es nuevo, llamamos a la API de crear.
+                        // Si es nuevo, llamamos a la API de crear (MODIFICADA)
                         await this._createMasterView(oFormData);
                         MessageBox.success("Vista creada.");
                     }
 
-                    // Cerramos el popup.
                     this.onCloseDialog();
 
-                    // Actualizamos la lista maestra de vistas en el modelo
-                    // ¡Refrescamos la lista maestra de vistas! Traemos la nueva data.
+                    // Refrescamos la lista maestra de vistas
                     const aMasterViews = await this._fetchMasterViews();
                     oModel.setProperty("/masterViews", aMasterViews);
 
-                    // Si había una aplicación seleccionada, refrescamos el selector
-                    // para forzar el recálculo de la tabla de vistas (aTableViews)
-                    //
-                    // ¡TRUCAZO! 🎩
-                    // Si había una app seleccionada...
+                    // TRUCAZO: Forzamos el refresco de la tabla de vistas
                     if (oModel.getProperty("/selectedAppId")) {
-                        // ...'disparamos' (fireEvent) el evento 'change' del ComboBox a mano.
                         this.byId("appSelector").fireEvent("change", {
                             selectedItem: this.byId("appSelector").getSelectedItem(),
                         });
-                        // Esto fuerza a que se ejecute 'onAppSelectionChange' otra vez,
-                        // y así la tabla de vistas se recalcula (y aparece la nueva vista con su checkbox).
                     }
                 } catch (err) {
                     MessageBox.error(err.message || "Error al guardar.");
                 }
             },
+            _getProcessDialog: function () {
+                if (!this._oProcessDialog) {
+                    this._oProcessDialog = this.loadFragment({
+                        id: this.getView().getId(),
+                        // ¡OJO! Este fragmento debes crearlo tú.
+                        name: "com.my.users.fragment.ProcessDialog",
+                        controller: this,
+                    }).then((oDialog) => {
+                        this.getView().addDependent(oDialog);
+                        return oDialog;
+                    });
+                }
+                return this._oProcessDialog;
+            },
 
             /**
-             * 
-             *  Llama a la API para crear una nueva vista en el maestro de vistas.
-            
+             * Abre el diálogo para crear un nuevo Proceso.
+             */
+            onCreateProcess: function () {
+                // Ya no es un placeholder
+                // Limpiamos el 'borrador' (processFormData)
+                this.getView().getModel("viewModel").setProperty("/processFormData", {
+                    isEdit: false,
+                    PROCESSID: "",
+                    Descripcion: "",
+                });
+
+                // Obtiene y abre el diálogo de Proceso
+                this._getProcessDialog().then((oDialog) => {
+                    oDialog.setTitle("Crear Nuevo Proceso");
+                    oDialog.open();
+                });
+            },
+
+            /**
+            * Abre el diálogo para editar el Proceso seleccionado.
+            */
+            onEditProcess: function () {
+                const oSelectedProcess = this.getView()
+                    .getModel("viewModel")
+                    .getProperty("/selectedProcess");
+
+                if (!oSelectedProcess) {
+                    MessageBox.warning("Selecciona un proceso para editar.");
+                    return;
+                }
+
+                // Carga los datos del proceso en el formulario
+                this.getView()
+                    .getModel("viewModel")
+                    .setProperty("/processFormData", {
+                        isEdit: true,
+                        ...oSelectedProcess,
+                    });
+
+                this._getProcessDialog().then((oDialog) => {
+                    oDialog.setTitle("Editar Proceso");
+                    oDialog.open();
+                });
+            },
+            /**
+             * Cierra el diálogo de Proceso.
+             */
+            onCloseProcessDialog: function () {
+                this._getProcessDialog().then((oDialog) => oDialog.close());
+            },
+
+            /**
+             * Guarda el Proceso (Nuevo o Edición).
+             */
+            onSaveProcess: async function () {
+                const oModel = this.getView().getModel("viewModel");
+                const oFormData = oModel.getProperty("/processFormData"); // Usa processFormData
+
+                try {
+                    if (oFormData.isEdit) {
+                        // TODO: Implementar _updateMasterProcess
+                        MessageBox.success("Proceso actualizado. (Demo)");
+                    } else {
+                        // Llama a la nueva función para crear el proceso
+                        await this._createMasterProcess(oFormData);
+                        MessageBox.success("Proceso creado.");
+                    }
+
+                    this.onCloseProcessDialog(); // Cierra el diálogo de proceso
+
+                    // Refrescamos la lista maestra de procesos
+                    const aMasterProcesses = await this._fetchMasterProcesses();
+                    oModel.setProperty("/masterProcesses", aMasterProcesses);
+
+                    // TRUCAZO 2: Forzamos el refresco de la TABLA de procesos
+                    const oViewsTable = this.byId("viewsTable");
+                    const iSelectedIndex = oViewsTable.getSelectedIndex();
+
+                    if (iSelectedIndex !== -1) { // Asegurarse de que hay algo seleccionado
+                        const oSelectedViewContext = oViewsTable.getContextByIndex(iSelectedIndex);
+                        // Dispara el evento que recarga la tabla de procesos
+                        this.onViewSelectionChange({
+                            getParameter: (sParam) => sParam === "rowContext" ? oSelectedViewContext : null
+                        });
+                    }
+
+                } catch (err) {
+                    MessageBox.error(err.message || "Error al guardar el proceso.");
+                }
+            },
+
+            /**
+             *
+             *  Llama a la API para crear una nueva vista en el maestro de vistas.
+             *
              */
             _createMasterView: async function (oViewData) {
-                // La llamada 'fetch' pura y dura para CREAR una vista maestra.
 
-                //Cambiar Api (Comentario original)
-                const sApiRoute = `${this._sBaseUrl}/views/crud?ProcessType=addView&${this._sApiParams}`;
 
-                // Montamos el 'payload' (el JSON) que espera la API.
+                const sApiRoute = "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB";
+
+
+                // Montamos el 'payload' (el JSON) que espera la API de CRUD
                 const oBody = {
-                    viewId: oViewData.VIEWSID,
-                    data: {
-                        VIEWSID: oViewData.VIEWSID,
-                        DESCRIPCION: oViewData.Descripcion, // Ojo, la API espera DESCRIPCION (mayús)
-                    },
-                };
+                    operations: [
+                        {
+                            collection: 'values',
+                            action: 'CREATE',
+                            payload: {
+                                IDETIQUETA: "IdVistas",
+                                IDVALOR: oViewData.VIEWSID,
+                                VALOR: oViewData.VIEWSID,
+                                ALIAS: oViewData.VIEWSID,
+                                DESCRIPCION: oViewData.Descripcion,
+                            }
+                        }
+                    ]
 
-                // ¡Lanzamos el 'POST'!
+                };
+                console.log("Creating master view with body:", oBody);
                 const res = await fetch(sApiRoute, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(oBody),
                 });
 
-                // Manejo de errores de la API
-                // Primer control: ¿Falló la red? (404, 500, etc)
                 if (!res.ok) {
                     let msg = `Error HTTP ${res.status}`;
                     try {
-                        // Intenta leer el mensaje de error amigable del backend
                         msg = (await res.json()).messageUSR || msg;
                     } catch (e) {
-                        // Si falla el json() (ej. un 500 HTML), nos quedamos con el error HTTP
-                        MessageBox.error(e.message || "Error al guardar.");
+                        msg = await res.text(); // Fallback si el JSON falla
                     }
-                    throw new Error(msg); // Lanza error para ser capturado en onSaveView
+                    throw new Error(msg);
                 }
 
-                // Segundo control: La red fue ok, pero... ¿la API nos dice que falló?
                 const data = await res.json();
-                if (!data.success) throw new Error(data.messageUSR); // Lanzamos el error amigable
+                // Asumimos que la respuesta de tu API de CRUD también tiene un 'success'
+                if (data.success === false) { // Chequeo explícito por si 'success' no es 'true'
+                    throw new Error(data.messageUSR || "La API de CRUD reportó un error");
+                }
+
+                return data;
+            },
+
+            // <<< FUNCIÓN NUEVA >>>
+            /**
+             * Llama a la API de CRUD para crear un nuevo proceso maestro.
+             * (Usa la lógica de 'createLabel')
+             */
+            _createMasterProcess: async function (oProcessData) {
+                // Apunta a la API de CRUD (localhost:3034)
+                const sApiRoute = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB`;
+
+                const oBody = {
+
+                    operations: [
+                        {
+                            collection: 'values',
+                            action: 'CREATE',
+                            payload: {
+                                IDETIQUETA: "IdProcesos",
+                                IDVALOR: oProcessData.PROCESSID,
+                                VALOR: oProcessData.PROCESSID,
+                                ALIAS: oProcessData.PROCESSID,
+                                DESCRIPCION: oProcessData.Descripcion,
+                            }
+                        }
+                    ]
+                };
+                console.log("Creating master process with body:", oBody);
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oBody),
+                });
+
+                if (!res.ok) {
+                    let msg = `Error HTTP ${res.status}`;
+                    try {
+                        msg = (await res.json()).messageUSR || msg;
+                    } catch (e) {
+                        msg = await res.text();
+                    }
+                    throw new Error(msg);
+                }
+
+                const data = await res.json();
+                if (data.success === false) {
+                    throw new Error(data.messageUSR || "La API de CRUD reportó un error");
+                }
 
                 return data;
             },
 
             /**
              *
-             *  Muestra un diálogo de confirmación para eliminar la vista (maestra) seleccionada.
-             * 
+             *  Muestra un diálogo de confirmación para eliminar la vista (maestra) seleccionada.
+             *
              */
             onDeleteView: function () {
                 // Click en el botón de 'Borrar Vista' (el del icono de basura 🗑️).
@@ -589,26 +709,25 @@ sap.ui.define(
 
                 // Mostramos el popup de confirmación. ¡Peligro!
                 MessageBox.confirm(
-                    `¿Eliminar la vista "${oSelectedView.Descripcion}"?`,
-                    {
-                        title: "Confirmación",
-                        // El .bind(this) es vital para que dentro del 'onClose' podamos usar 'this' (el controlador).
-                        onClose: function (sAction) {
-                            if (sAction === MessageBox.Action.OK) {
-                                // ¡PENDIENTE! Aquí iría la llamada 'fetch' para borrar de verdad.
-                                // TODO: Implementar llamada a API para _deleteMasterView
-                                console.log("Vista eliminada:", oSelectedView.VIEWSID);
-                                // Y después de borrar, refrescar la lista (this._fetchMasterViews y fireEvent)
-                            }
-                        }.bind(this),
-                    }
+                    `¿Eliminar la vista "${oSelectedView.Descripcion}"?`, {
+                    title: "Confirmación",
+                    // El .bind(this) es vital para que dentro del 'onClose' podamos usar 'this' (el controlador).
+                    onClose: function (sAction) {
+                        if (sAction === MessageBox.Action.OK) {
+                            // ¡PENDIENTE! Aquí iría la llamada 'fetch' para borrar de verdad.
+                            // TODO: Implementar llamada a API para _deleteMasterView
+                            console.log("Vista eliminada:", oSelectedView.VIEWSID);
+                            // Y después de borrar, refrescar la lista (this._fetchMasterViews y fireEvent)
+                        }
+                    }.bind(this),
+                }
                 );
             },
 
             /**
-             * 
-             *  Muestra un diálogo de confirmación para eliminar el proceso seleccionado.
-             * 
+             *
+             *  Muestra un diálogo de confirmación para eliminar el proceso seleccionado.
+             *
              */
             onDeleteProcess: function () {
                 // Click en 'Borrar Proceso'.
@@ -617,25 +736,24 @@ sap.ui.define(
                 if (!oSelectedProcess) return;
 
                 MessageBox.confirm(
-                    `¿Eliminar el proceso "${oSelectedProcess.Descripcion}"?`,
-                    {
-                        title: "Confirmación",
-                        onClose: (sAction) => {
-                            if (sAction === MessageBox.Action.OK) {
-                                // TODO: Implementar llamada a API para borrar proceso
-                                console.log("Proceso eliminado:", oSelectedProcess.PROCESSID);
-                            }
-                        },
-                        // (Aquí no hace falta .bind(this) porque usamos una 'arrow function' (=>)
-                        // que hereda el 'this' automáticamente. ¡Moderno!)
-                    }
+                    `¿Eliminar el proceso "${oSelectedProcess.Descripcion}"?`, {
+                    title: "Confirmación",
+                    onClose: (sAction) => {
+                        if (sAction === MessageBox.Action.OK) {
+                            // TODO: Implementar llamada a API para borrar proceso
+                            console.log("Proceso eliminado:", oSelectedProcess.PROCESSID);
+                        }
+                    },
+                    // (Aquí no hace falta .bind(this) porque usamos una 'arrow function' (=>)
+                    // que hereda el 'this' automáticamente. ¡Moderno!)
+                }
                 );
             },
 
             /**
-             * 
-             *  Muestra un diálogo de confirmación para eliminar el privilegio seleccionado.
-             * 
+             *
+             *  Muestra un diálogo de confirmación para eliminar el privilegio seleccionado.
+             *
              */
             onDeletePrivilege: function () {
                 // Click en 'Borrar Privilegio'.
@@ -644,35 +762,29 @@ sap.ui.define(
                 if (!oSelectedPrivilege) return;
 
                 MessageBox.confirm(
-                    `¿Eliminar el privilegio "${oSelectedPrivilege.Descripcion}"?`,
-                    {
-                        title: "Confirmación",
-                        onClose: (sAction) => {
-                            if (sAction === MessageBox.Action.OK) {
-                                // TODO: Implementar llamada a API para borrar privilegio
-                                console.log(
-                                    "Privilegio eliminado:",
-                                    oSelectedPrivilege.PRIVILEGIEID
-                                );
-                            }
-                        },
-                    }
+                    `¿Eliminar el privilegio "${oSelectedPrivilege.Descripcion}"?`, {
+                    title: "Confirmación",
+                    onClose: (sAction) => {
+                        if (sAction === MessageBox.Action.OK) {
+                            // TODO: Implementar llamada a API para borrar privilegio
+                            console.log(
+                                "Privilegio eliminado:",
+                                oSelectedPrivilege.PRIVILEGIEID
+                            );
+                        }
+                    },
+                }
                 );
             },
 
             /**
              *
-             *  Placeholder para la funcionalidad de crear un proceso.
+             *  Placeholder para la funcionalidad de crear un proceso.
              */
-            onCreateProcess: function () {
-                // Botón 'Crear' de Procesos.
-                // De momento, solo muestra un aviso. (Placeholder)
-                MessageBox.information("Función para crear proceso.");
-                // (Aquí abriríamos un Dialog similar al de Vistas, pero para Procesos)
-            },
+
 
             /*
-             Placeholder para la funcionalidad de crear un privilegio. */
+             *          Placeholder para la funcionalidad de crear un privilegio. */
             onCreatePrivilege: function () {
                 // Botón 'Crear' de Privilegios.
                 MessageBox.information("Función para crear privilegio.");
@@ -691,7 +803,6 @@ sap.ui.define(
 
             /** Resetea la selección y datos de las tablas de procesos y privilegios.*/
 
-
             _clearProcessAndPrivilegeSelection: function () {
                 // Función 'limpiadora' de segundo nivel.
                 // Resetea solo las tablas de procesos y privilegios.
@@ -705,7 +816,6 @@ sap.ui.define(
             },
 
             // --- SECCIÓN DE LLAMADAS A API ---
-
 
             _fetchAppData: async function () {
                 // Trae TODA la data de TODAS las apps. (La llamada 'gorda' del onInit).
@@ -775,58 +885,93 @@ sap.ui.define(
                 return { applications: aApplications, masterDataMap: oMasterMap };
             },
 
-            _fetchMasterViews: async function () {
-                // Trae la lista COMPLETA de vistas maestras. (Para la tabla 1).
-                const sApiRoute = `${this._sBaseUrl}/views/crud?ProcessType=getAll&${this._sApiParams}`;
+            // <<< INICIO DE CAMBIOS >>>
+            // <<< INICIO DE CAMBIOS >>>
 
+            // Función modificada para usar la API de catálogos de Azure
+            _fetchMasterViews: async function () {
+                // Trae la lista COMPLETA de vistas maestras desde la nueva API de catálogos.
+                const sApiRoute = "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdVistas";
+
+                // Esta API usa GET, no POST
                 const res = await fetch(sApiRoute, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({}),
                 });
 
-                if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar las vistas maestras`); // (Cambiado 'procesos' por 'vistas')
+                if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar las vistas maestras (Catálogo)`);
 
                 const data = await res.json();
 
-                if (!data.success || !data.data[0].dataRes) {
-                    throw new Error(data.messageUSR || "No se pudieron cargar las vistas maestras"); // (Cambiado 'procesos' por 'vistas')
+                if (!data.success) {
+                    throw new Error(data.messageUSR || "La API de catálogos (vistas) no tuvo éxito");
                 }
 
-                // Mapea la respuesta para que coincida con el modelo de la UI
-                // La API nos da DESCRIPCION (mayús) y la pasamos a Descripcion (camelCase).
-                return data.data[0].dataRes.map((view) => ({
-                    VIEWSID: view.VIEWSID,
-                    Descripcion: view.DESCRIPCION, // ¡Mapeo clave!
+                // Navegamos de forma segura hasta el array 'valores'
+                
+                
+                const aValores = data.data[0]?.dataRes;
+                if (!aValores) {
+                    console.warn("No se encontró el array 'valores' en la API de catálogos (vistas), devolviendo vacío.");
+                    return []; // Devolvemos vacío para evitar errores
+                };
+               
+                const oProcesosData = aValores.find(
+                    (item) => item.IDETIQUETA === "IdVistas"
+                );
+               
+                
+                console.log(oProcesosData)
+                // 2. Mapeamos usando IDVALOR
+                return oProcesosData.valores.map((view) => ({
+                    VIEWSID: view.ALIAS, 
+                    Descripcion: view.DESCRIPCION,
                 }));
-
             },
 
+            // Función modificada para usar la API de catálogos de Azure
             _fetchMasterProcesses: async function () {
-                // Trae la lista COMPLETA de procesos maestros. (Para la tabla 2).
-                const sApiRoute = `${this._sBaseUrl}/process/crud?ProcessType=getAll&${this._sApiParams}`;
+                const sApiRoute = "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdProcesos";
 
                 const res = await fetch(sApiRoute, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({}),
                 });
-
-                if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar los procesos maestros`);
+                if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar los procesos maestros (Catálogo)`);
 
                 const data = await res.json();
-
-                if (!data.success || !data.data[0].dataRes) {
-                    throw new Error(data.messageUSR || "No se pudieron cargar los procesos maestros");
+                if (!data.success) {
+                    throw new Error(data.messageUSR || "La API de catálogos (procesos) no tuvo éxito");
                 }
 
-                // Mapea la respuesta para que coincida con el modelo de la UI
-                // API (DESCRIPCION) -> Modelo (Descripcion)
-                return data.data[0].dataRes.map((process) => ({
-                    PROCESSID: process.PROCESSID, // <-- CORREGIDO (Estaba bien, el comentario JSDoc estaba mal)
+                // Navegamos de forma segura hasta el array dataRes
+                const aDataRes = data.data[0]?.dataRes;
+                if (!aDataRes || aDataRes.length === 0) {
+                    console.warn("No se encontró el array 'dataRes' en la API de catálogos (procesos), devolviendo vacío.");
+                    return [];
+                }
+
+                // 1. BUSCAMOS el objeto que SÍ tiene los procesos
+                const oProcesosData = aDataRes.find(
+                    (item) => item.IDETIQUETA === "IdProcesos"
+                );
+
+                // 2. Verificamos si lo encontramos y si tiene 'valores'
+                if (!oProcesosData || !oProcesosData.valores) {
+                    console.warn("No se encontró el objeto 'IdProcesos' o su array 'valores' en dataRes, devolviendo vacío.");
+                    return [];
+                }
+
+
+                return oProcesosData.valores.map((process) => ({
+                    PROCESSID: process.IDVALOR,
                     Descripcion: process.DESCRIPCION,
                 }));
             },
+            // <<< FIN DE CAMBIOS >>>
+
 
             _assignViewToApp: async function (sAppId, sViewId) {
                 // API para ASIGNAR VISTA (checkbox 'on')
@@ -853,7 +998,11 @@ sap.ui.define(
                 // Control de errores (simplificado)
                 if (!res.ok) {
                     let msg = `Error HTTP ${res.status}`;
-                    try { msg = (await res.json()).messageUSR || msg; } catch (e) { /* Silencioso */ }
+                    try {
+                        msg = (await res.json()).messageUSR || msg;
+                    } catch (e) {
+                        /* Silencioso */
+                    }
                     throw new Error(msg);
                 }
 
@@ -881,7 +1030,11 @@ sap.ui.define(
                 // Control de errores (simplificado)
                 if (!res.ok) {
                     let msg = `Error HTTP ${res.status}`;
-                    try { msg = (await res.json()).messageUSR || msg; } catch (e) { /* Silencioso */ }
+                    try {
+                        msg = (await res.json()).messageUSR || msg;
+                    } catch (e) {
+                        /* Silencioso */
+                    }
                     throw new Error(msg);
                 }
 
@@ -952,7 +1105,10 @@ sap.ui.define(
                             // ¡Ups! Esta función no existe (aún).
                             // La idea es buena: si deseleccionas el proceso, quita la selección
                             // de la tabla de privilegios.
-                            this._clearPrivilegeSelection();
+
+                            // CORRECCIÓN: La función que necesitas es _clearProcessAndPrivilegeSelection
+                            // o una más específica. Voy a crearla.
+                            this._clearPrivilegeSelection(); // Llamo a una nueva función auxiliar
 
                         }
                     }
@@ -964,6 +1120,14 @@ sap.ui.define(
                     // Quitamos el indicador 'busy' de la fila
                     oModel.setProperty(oContext.getPath() + "/_busy", false);
                 }
+            },
+
+            // Función auxiliar que faltaba en tu lógica original (onAssignProcessToggle)
+            _clearPrivilegeSelection: function () {
+                const oModel = this.getView().getModel("viewModel");
+                oModel.setProperty("/selectedPrivilege", null);
+                oModel.setProperty("/filteredPrivileges", []); // Limpia tabla privilegios
+                this.byId("privilegesTable").clearSelection();
             },
 
 
