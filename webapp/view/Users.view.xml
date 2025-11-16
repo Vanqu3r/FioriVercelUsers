@@ -12,6 +12,24 @@
         <content>
             <!-- Barra superior con buscador y botones CRUD -->
             <Toolbar>
+                <!-- BRIT: ComboBox con los encabezados de la tabla; cada item tiene key = nombre de propiedad en el modelo -->
+                <ComboBox
+                    id="searchFieldSelect"
+                    selectedKey="USERNAME"
+                    width="12rem"
+                    tooltip="Selecciona la columna a buscar"
+                >
+                    <items>
+                        <core:Item key="USERID" text="User ID" />
+                        <core:Item key="USERNAME" text="Nombre de Usuario" />
+                        <core:Item key="ALIAS" text="Alias" />
+                        <core:Item key="EMAIL" text="Correo Electrónico" />
+                        <core:Item key="PHONENUMBER" text="Teléfono" />
+                        <core:Item key="EXTENSION" text="Extensión" />
+                        <core:Item key="ACTIVED" text="Activo" />
+                    </items>
+                </ComboBox>
+
                 <SearchField
                     id="searchField"
                     placeholder="Buscar..."
