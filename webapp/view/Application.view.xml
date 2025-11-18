@@ -69,26 +69,42 @@
                                     <!-- Barra de herramientas de la tabla -->
                                     <t:toolbar>
                                         <Toolbar>
-                                            <!-- Buscador de vistas -->
+                                            <Label text="Ver:" class="sapUiTinyMarginBeginEnd" />
+                                            <Select
+                                                id="viewFilterSelect"
+                                                width="130px"
+                                                change="onFilterOrSortViews"
+                                                selectedKey="{viewModel>/filters/viewFilter}"
+                                                enabled="{= !!${viewModel>/selectedAppId}}">
+                                                <core:Item key="all" text="Todos" />
+                                                <core:Item key="assigned" text="Solo Asignados" />
+                                            </Select>
+
+                                            <Label text="Ordenar:" class="sapUiTinyMarginBeginEnd" />
+                                            <Select
+                                                id="viewSortSelect"
+                                                width="140px"
+                                                change="onFilterOrSortViews"
+                                                selectedKey="{viewModel>/filters/viewSort}"
+                                                enabled="{= !!${viewModel>/selectedAppId}}">
+                                                <core:Item key="default" text="Default (ID)" />
+                                                <core:Item key="name" text="Nombre (A-Z)" />
+                                            </Select>
+
                                             <SearchField
-                                                width="60%"
+                                                width="40%"
                                                 placeholder="Buscar vista..."
-                                                liveChange=".onSearchViews"
+                                                liveChange="onSearchViews"
+                                                value="{viewModel>/search/viewQuery}"
                                                 enabled="{= !!${viewModel>/selectedAppId}}" />
 
                                             <ToolbarSpacer />
 
-                                            <!-- Botón para crear vista -->
                                             <Button icon="sap-icon://add" type="Positive"
                                                 press=".onCreateView" />
-
-                                            <!-- Botón para editar vista (solo si hay una
-                                            seleccionada) -->
                                             <Button icon="sap-icon://edit" type="Attention"
                                                 press=".onEditView"
                                                 enabled="{= !!${viewModel>/selectedView}}" />
-
-                                            <!-- Botón para eliminar vista -->
                                             <Button icon="sap-icon://delete" type="Negative"
                                                 press=".onDeleteView"
                                                 enabled="{= !!${viewModel>/selectedView}}" />
@@ -152,10 +168,38 @@
 
                                             <t:toolbar>
                                                 <Toolbar>
-                                                    <SearchField width="60%"
+                                                    <Label text="Ver:"
+                                                        class="sapUiTinyMarginBeginEnd" />
+                                                    <Select
+                                                        id="processFilterSelect"
+                                                        width="130px"
+                                                        change="onFilterOrSortProcesses"
+                                                        selectedKey="{viewModel>/filters/processFilter}"
+                                                        enabled="{= !!${viewModel>/selectedView} &amp;&amp; ${viewModel>/selectedView/isAssigned} }">
+                                                        <core:Item key="all" text="Todos" />
+                                                        <core:Item key="assigned"
+                                                            text="Solo Asignados" />
+                                                    </Select>
+
+                                                    <Label text="Ordenar:"
+                                                        class="sapUiTinyMarginBeginEnd" />
+                                                    <Select
+                                                        id="processSortSelect"
+                                                        width="140px"
+                                                        change="onFilterOrSortProcesses"
+                                                        selectedKey="{viewModel>/filters/processSort}"
+                                                        enabled="{= !!${viewModel>/selectedView} &amp;&amp; ${viewModel>/selectedView/isAssigned} }">
+                                                        <core:Item key="default" text="Default (ID)" />
+                                                        <core:Item key="name" text="Nombre (A-Z)" />
+                                                    </Select>
+
+                                                    <SearchField
+                                                        width="40%"
                                                         placeholder="Buscar proceso..."
-                                                        liveChange=".onSearchProcesses"
+                                                        liveChange="onSearchProcesses"
+                                                        value="{viewModel>/search/processQuery}"
                                                         enabled="{= !!${viewModel>/selectedView} &amp;&amp; ${viewModel>/selectedView/isAssigned} }" />
+
                                                     <ToolbarSpacer />
 
                                                     <Button icon="sap-icon://add" type="Positive"
@@ -221,13 +265,10 @@
 
                                             <t:toolbar>
                                                 <Toolbar>
-                                                    <SearchField width="60%"
-                                                        placeholder="Buscar privilegio..."
-                                                        liveChange=".onSearchPrivileges"
-                                                        enabled="{= !!${viewModel>/selectedProcess} &amp;&amp; ${viewModel>/selectedProcess/isAssigned} }" />
+                                                    
                                                     <ToolbarSpacer />
 
-                                                   
+
                                                 </Toolbar>
                                             </t:toolbar>
 

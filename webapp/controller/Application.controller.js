@@ -7,6 +7,7 @@ sap.ui.define(
         "sap/ui/model/Filter", // Para filtrar las tablas
         "sap/ui/model/FilterOperator", // Para decir CÓMO filtrar (contiene, es igual, etc.)
         "sap/ui/core/Fragment", // Para cargar los popups (diálogos)
+        "sap/ui/model/Sorter",
     ],
     function (
         BaseController,
@@ -14,13 +15,14 @@ sap.ui.define(
         JSONModel,
         Filter,
         FilterOperator,
-        Fragment
+        Fragment,
+        Sorter,
     ) {
         "use strict"; // Para que el navegador sea más estricto con el código
 
         // Aquí empieza nuestro controlador
         return BaseController.extend("com.my.users.controller.Application", {
-            
+
             // Esta es la lista de privilegios que querías.
             // Es "estática", o sea, no la pedimos de una API, solo la escribimos aquí.
             _aMasterPrivileges: [
@@ -43,7 +45,7 @@ sap.ui.define(
 
             // onInit es la primera función que se ejecuta cuando se carga la página
             onInit: function () {
-                
+
                 // Este JSONModel es como el "cerebro" de nuestra vista.
                 // Guardamos TODO aquí para que la vista lo pueda ver.
                 const oViewModel = new JSONModel({
@@ -76,6 +78,16 @@ sap.ui.define(
                         isEdit: false,
                         PROCESSID: "",
                         Descripcion: ""
+                    },
+                    filters: {
+                        viewFilter: "all",      // Valor inicial para el filtro de vistas
+                        viewSort: "default",    // Valor inicial para el orden de vistas
+                        processFilter: "all",   // Valor inicial para el filtro de procesos
+                        processSort: "default"  // Valor inicial para el orden de procesos
+                    },
+                    search: {
+                        viewQuery: "",          // Para guardar el texto de búsqueda de vistas
+                        processQuery: ""        // Para guardar el texto de búsqueda de procesos
                     },
                 });
 
@@ -113,7 +125,7 @@ sap.ui.define(
                     oModel.setProperty("/applications", oAppData.applications);
                     oModel.setProperty("/masterDataMap", oAppData.masterDataMap);
                     oModel.setProperty("/masterViews", aMasterViews);
-                    oModel.setProperty("/masterProcesses", aMasterProcesses); 
+                    oModel.setProperty("/masterProcesses", aMasterProcesses);
 
                 } catch (err) {
                     // Si algo falla, le decimos al usuario.
@@ -169,6 +181,7 @@ sap.ui.define(
                     // Guardamos los mapas de esta app para usarlos después
                     oModel.setProperty("/processesMap", oAppData.processesMap);
                     oModel.setProperty("/privilegesMap", oAppData.privilegesMap);
+                    this.onFilterOrSortViews();
 
                 } catch (err) {
                     MessageBox.error("Error al procesar los datos: " + err.message);
@@ -182,7 +195,7 @@ sap.ui.define(
             onAssignViewToggle: async function (oEvent) {
                 const oModel = this.getView().getModel("viewModel");
                 // 'true' si lo marcaron, 'false' si lo desmarcaron
-                const bSelected = oEvent.getParameter("selected"); 
+                const bSelected = oEvent.getParameter("selected");
                 // La fila en la que hicieron clic
                 const oContext = oEvent.getSource().getBindingContext("viewModel");
                 const oView = oContext.getObject(); // Los datos de esa fila
@@ -245,8 +258,8 @@ sap.ui.define(
                     MessageBox.information(
                         "Esta vista aún no está asignada. Activa la casilla para gestionarla."
                     );
-                    this.byId("viewsTable").clearSelection(); 
-                    oModel.setProperty("/selectedView", null); 
+                    this.byId("viewsTable").clearSelection();
+                    oModel.setProperty("/selectedView", null);
                     return;
                 }
 
@@ -273,6 +286,7 @@ sap.ui.define(
 
                 // 5. Ponemos la lista en la tabla 2
                 oModel.setProperty("/filteredProcesses", aTableProcesses);
+                this.onFilterOrSortProcesses();
             },
 
             /**
@@ -344,24 +358,9 @@ sap.ui.define(
              * Se ejecuta cuando escribimos en el buscador de Vistas.
              */
             onSearchViews: function (oEvent) {
-                const sQuery = oEvent.getParameter("query").toLowerCase(); // Lo que escribieron
-                const aFilters = [];
-
-                if (sQuery) {
-                    // Creamos un filtro que busca en dos columnas
-                    aFilters.push(
-                        new Filter({
-                            filters: [
-                                new Filter("VIEWSID", FilterOperator.Contains, sQuery), // Busca en la columna VIEWSID
-                                new Filter("Descripcion", FilterOperator.Contains, sQuery), // O busca en la columna Descripcion
-                            ],
-                            and: false, // 'false' significa que es un 'O'
-                        })
-                    );
-                }
-
-                // Aplicamos el filtro a la tabla 1
-                this.byId("viewsTable").getBinding("rows").filter(aFilters);
+                const sQuery = oEvent.getParameter("newValue");
+                this.getView().getModel("viewModel").setProperty("/search/viewQuery", sQuery);
+                this.onFilterOrSortViews(); // Llama a la función central
             },
 
             /**
@@ -562,7 +561,7 @@ sap.ui.define(
                     const oViewsTable = this.byId("viewsTable");
                     const iSelectedIndex = oViewsTable.getSelectedIndex();
 
-                    if (iSelectedIndex !== -1) { 
+                    if (iSelectedIndex !== -1) {
                         const oSelectedViewContext = oViewsTable.getContextByIndex(iSelectedIndex);
                         // Hacemos como que volvimos a seleccionar la vista
                         this.onViewSelectionChange({
@@ -602,7 +601,7 @@ sap.ui.define(
 
                 // Para ver en consola qué estamos mandando
                 console.log("Creating master view with body:", oBody);
-                
+
                 // Llamamos a la API
                 const res = await fetch(sApiRoute, {
                     method: "POST",
@@ -682,7 +681,7 @@ sap.ui.define(
              */
             onDeleteView: function () {
                 const oSelectedView = this.getView().getModel("viewModel").getProperty("/selectedView");
-                if (!oSelectedView) return; 
+                if (!oSelectedView) return;
 
                 // Muestra el popup de "Estás seguro?"
                 MessageBox.confirm(
@@ -758,7 +757,7 @@ sap.ui.define(
              */
             _clearSelections: function () {
                 const oModel = this.getView().getModel("viewModel");
-                oModel.setProperty("/views", []); 
+                oModel.setProperty("/views", []);
                 oModel.setProperty("/selectedView", null);
                 this._clearProcessAndPrivilegeSelection(); // Llama a la otra función de limpiar
             },
@@ -885,10 +884,10 @@ sap.ui.define(
                 const oVistasData = aValores.find(
                     (item) => item.IDETIQUETA === "IdVistas"
                 );
-                
+
                 if (!oVistasData || !oVistasData.valores) {
-                     console.warn("No se encontró 'IdVistas' o sus 'valores' en la respuesta");
-                     return [];
+                    console.warn("No se encontró 'IdVistas' o sus 'valores' en la respuesta");
+                    return [];
                 }
 
                 // Devolvemos solo la lista de 'valores'
@@ -1128,25 +1127,10 @@ sap.ui.define(
              * Se ejecuta cuando escribimos en el buscador de Procesos.
              */
             onSearchProcesses: function (oEvent) {
-                const sQuery = oEvent.getParameter("query").toLowerCase();
-                const aFilters = [];
-
-                if (sQuery) {
-                    aFilters.push(
-                        new Filter({
-                            filters: [
-                                new Filter("PROCESSID", FilterOperator.Contains, sQuery),
-                                new Filter("Descripcion", FilterOperator.Contains, sQuery),
-                            ],
-                            and: false, // Operador OR
-                        })
-                    );
-                }
-
-                // Aplicamos el filtro a la tabla 2
-                this.byId("processesTable").getBinding("rows").filter(aFilters);
+                const sQuery = oEvent.getParameter("newValue");
+                this.getView().getModel("viewModel").setProperty("/search/processQuery", sQuery);
+                this.onFilterOrSortProcesses(); // Llama a la función central
             },
-
             // --- SECCIÓN DE ASIGNACIÓN DE PRIVILEGIOS ---
 
             /**
@@ -1275,25 +1259,125 @@ sap.ui.define(
                 if (!data.success) throw new Error(data.messageUSR);
                 return data;
             },
-            
+
             // Esta función no la tenemos en la vista, pero la dejamos por si acaso.
-            onSearchPrivileges: function (oEvent) {
-                const sQuery = oEvent.getParameter("query").toLowerCase();
+            /**
+         * Función central para FILTRAR y ORDENAR la tabla de Vistas.
+         * Se llama desde los Select y el SearchField.
+         */
+            onFilterOrSortViews: function () {
+                const oModel = this.getView().getModel("viewModel");
+                const oTable = this.byId("viewsTable");
+                const oBinding = oTable.getBinding("rows");
+
+                // 1. Leer los valores del modelo
+                const sFilterKey = oModel.getProperty("/filters/viewFilter");
+                const sSortKey = oModel.getProperty("/filters/viewSort");
+                const sQuery = oModel.getProperty("/search/viewQuery");
+
                 const aFilters = [];
 
+                // 2. Aplicar Filtro de Búsqueda (el que ya tenías)
                 if (sQuery) {
                     aFilters.push(
                         new Filter({
                             filters: [
-                                new Filter("PRIVILEGIEID", FilterOperator.Contains, sQuery), 
-                                new Filter("Descripcion", FilterOperator.Contains, sQuery),
+                                new Filter({
+                                    path: "VIEWSID",
+                                    operator: FilterOperator.Contains,
+                                    value1: sQuery,
+                                    caseSensitive: false
+                                }),
+                                new Filter({
+                                    path: "Descripcion",
+                                    operator: FilterOperator.Contains,
+                                    value1: sQuery,
+                                    caseSensitive: false
+                                })
                             ],
                             and: false,
                         })
                     );
                 }
-                
-                this.byId("privilegesTable").getBinding("rows").filter(aFilters);
+
+                // 3. Aplicar Filtro de Asignados (el nuevo)
+                if (sFilterKey === "assigned") {
+                    aFilters.push(new Filter("isAssigned", FilterOperator.EQ, true));
+                }
+
+                // 4. Aplicar Ordenamiento (el nuevo)
+                let oSorter;
+                if (sSortKey === "name") {
+                    // Ordenar por Descripción (A-Z)
+                    oSorter = new Sorter("Descripcion", false); // false = Ascendente
+                } else {
+                    // Orden "default" por ID
+                    oSorter = new Sorter("VIEWSID", false);
+                }
+
+                // 5. Aplicar todo a la tabla
+                oBinding.filter(aFilters);
+                oBinding.sort(oSorter);
+            },
+
+
+            /**
+             * Función central para FILTRAR y ORDENAR la tabla de Procesos.
+             * Se llama desde los Select y el SearchField.
+             */
+            onFilterOrSortProcesses: function () {
+                const oModel = this.getView().getModel("viewModel");
+                const oTable = this.byId("processesTable");
+                const oBinding = oTable.getBinding("rows");
+
+                // 1. Leer los valores del modelo
+                const sFilterKey = oModel.getProperty("/filters/processFilter");
+                const sSortKey = oModel.getProperty("/filters/processSort");
+                const sQuery = oModel.getProperty("/search/processQuery");
+
+                const aFilters = [];
+
+                // 2. Aplicar Filtro de Búsqueda
+                if (sQuery) {
+                    aFilters.push(
+                        new Filter({
+                            filters: [
+                                new Filter({
+                                    path: "PROCESSID",
+                                    operator: FilterOperator.Contains,
+                                    value1: sQuery,
+                                    caseSensitive: false
+                                }),
+                                new Filter({
+                                    path: "Descripcion",
+                                    operator: FilterOperator.Contains,
+                                    value1: sQuery,
+                                    caseSensitive: false
+                                })
+                            ],
+                            and: false,
+                        })
+                    );
+                }
+
+                // 3. Aplicar Filtro de Asignados
+                if (sFilterKey === "assigned") {
+                    aFilters.push(new Filter("isAssigned", FilterOperator.EQ, true));
+                }
+
+                // 4. Aplicar Ordenamiento
+                let oSorter;
+                if (sSortKey === "name") {
+                    // Ordenar por Descripción (A-Z)
+                    oSorter = new Sorter("Descripcion", false);
+                } else {
+                    // Orden "default" por ID
+                    oSorter = new Sorter("PROCESSID", false);
+                }
+
+                // 5. Aplicar todo a la tabla
+                oBinding.filter(aFilters);
+                oBinding.sort(oSorter);
             },
 
         });
