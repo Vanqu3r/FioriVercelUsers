@@ -369,18 +369,15 @@ sap.ui.define(
              */
             _getDialog: function () {
                 if (!this._oViewDialog) {
-                    // Si es la primera vez (es null), lo cargamos
                     this._oViewDialog = this.loadFragment({
-                        id: this.getView().getId(),
-                        name: "com.my.users.fragment.ViewDialog", // El nombre del archivo XML
-                        controller: this, // Le decimos que este controlador maneja sus eventos
+                        id: this.getView().getId(), // Utiliza el ID de la Vista principal
+                        name: "com.my.users.fragment.ViewDialog",
+                        controller: this,
                     }).then((oDialog) => {
-                        // Esto es importante para que el popup pueda ver nuestro 'viewModel'
                         this.getView().addDependent(oDialog);
                         return oDialog;
                     });
                 }
-                // Si ya estaba cargado, solo lo regresa
                 return this._oViewDialog;
             },
 
@@ -449,9 +446,9 @@ sap.ui.define(
 
                 try {
                     if (oFormData.isEdit) {
-                        // Si estábamos editando...
-                        // TODO: Falta implementar la API para ACTUALIZAR
-                        MessageBox.success("Vista actualizada. (Demo)");
+                        // [NUEVO CÓDIGO] Implementamos la API para ACTUALIZAR
+                        await this._updateMasterLabel("IdVistas", oFormData);
+                        MessageBox.success(`Vista "${oFormData.Descripcion}" actualizada.`);
                     } else {
                         // Si es nuevo, llamamos a la API de crear
                         await this._createMasterView(oFormData);
@@ -483,8 +480,9 @@ sap.ui.define(
             _getProcessDialog: function () {
                 if (!this._oProcessDialog) {
                     this._oProcessDialog = this.loadFragment({
-                        id: this.getView().getId(),
-                        name: "com.my.users.fragment.ProcessDialog", // Este es el XML del otro popup
+                        // SOLUCIÓN: Agregamos un sufijo único al ID de la vista
+                        id: this.getView().getId() + "-Process",
+                        name: "com.my.users.fragment.ProcessDialog",
                         controller: this,
                     }).then((oDialog) => {
                         this.getView().addDependent(oDialog);
@@ -543,8 +541,9 @@ sap.ui.define(
 
                 try {
                     if (oFormData.isEdit) {
-                        // TODO: Falta implementar la API para ACTUALIZAR procesos
-                        MessageBox.success("Proceso actualizado. (Demo)");
+                        // [NUEVO CÓDIGO] Implementamos la API para ACTUALIZAR procesos
+                        await this._updateMasterLabel("IdProcesos", oFormData);
+                        MessageBox.success(`Proceso "${oFormData.Descripcion}" actualizado.`);
                     } else {
                         // Llamamos a la API de crear proceso
                         await this._createMasterProcess(oFormData);
@@ -680,20 +679,45 @@ sap.ui.define(
              * Muestra un popup para confirmar el borrado de una Vista.
              */
             onDeleteView: function () {
-                const oSelectedView = this.getView().getModel("viewModel").getProperty("/selectedView");
-                if (!oSelectedView) return;
+                const oModel = this.getView().getModel("viewModel");
+                const oSelectedView = oModel.getProperty("/selectedView");
+                if (!oSelectedView) {
+                    MessageBox.warning("Selecciona una vista para eliminar.");
+                    return;
+                }
 
                 // Muestra el popup de "Estás seguro?"
                 MessageBox.confirm(
-                    `¿Eliminar la vista "${oSelectedView.Descripcion}"?`, {
+                    `¿Eliminar la vista "${oSelectedView.Descripcion}" (ID: ${oSelectedView.VIEWSID})?`, {
                     title: "Confirmación",
-                    onClose: function (sAction) {
+                    onClose: async function (sAction) {
                         if (sAction === MessageBox.Action.OK) {
-                            // Si le da OK...
-                            // TODO: Falta llamar a la API de borrado
-                            console.log("Vista eliminada:", oSelectedView.VIEWSID);
+                            oModel.setProperty("/loading", true); // Muestra spinner principal
+                            try {
+                                // [NUEVO CÓDIGO] Llama a la API de borrado
+                                await this._deleteMasterLabel(oSelectedView.VIEWSID);
+
+                                MessageBox.success(`Vista "${oSelectedView.VIEWSID}" eliminada correctamente.`);
+                                this._clearSelections(); // Limpia la selección
+
+                                // Volvemos a cargar la lista maestra de vistas
+                                const aMasterViews = await this._fetchMasterViews();
+                                oModel.setProperty("/masterViews", aMasterViews);
+
+                                // Si hay una App seleccionada, simulamos el cambio para recargar la tabla 1
+                                if (oModel.getProperty("/selectedAppId")) {
+                                    this.onAppSelectionChange({
+                                        getParameter: () => ({ getKey: () => oModel.getProperty("/selectedAppId") })
+                                    });
+                                }
+
+                            } catch (err) {
+                                MessageBox.error(err.message || "Error al eliminar la vista.");
+                            } finally {
+                                oModel.setProperty("/loading", false); // Oculta spinner principal
+                            }
                         }
-                    }.bind(this), // .bind(this) es importante
+                    }.bind(this),
                 }
                 );
             },
@@ -701,24 +725,54 @@ sap.ui.define(
             /**
              * Muestra un popup para confirmar el borrado de un Proceso.
              */
+
             onDeleteProcess: function () {
+                const oModel = this.getView().getModel("viewModel");
                 const oSelectedProcess =
-                    this.getView().getModel("viewModel").getProperty("/selectedProcess");
-                if (!oSelectedProcess) return;
+                    oModel.getProperty("/selectedProcess");
+                if (!oSelectedProcess) {
+                    MessageBox.warning("Selecciona un proceso para eliminar.");
+                    return;
+                }
 
                 MessageBox.confirm(
-                    `¿Eliminar el proceso "${oSelectedProcess.Descripcion}"?`, {
+                    `¿Eliminar el proceso "${oSelectedProcess.Descripcion}" (ID: ${oSelectedProcess.PROCESSID})?`, {
                     title: "Confirmación",
-                    onClose: (sAction) => {
+                    // CORRECCIÓN CLAVE: Usamos una función de flecha (=>) para que 'this' funcione
+                    onClose: async (sAction) => {
                         if (sAction === MessageBox.Action.OK) {
-                            // TODO: Falta llamar a la API de borrado
-                            console.log("Proceso eliminado:", oSelectedProcess.PROCESSID);
+                            oModel.setProperty("/loading", true);
+                            try {
+                                // **Aquí 'this' ya apunta al controlador**
+                                await this._deleteMasterLabel(oSelectedProcess.PROCESSID);
+
+                                MessageBox.success(`Proceso "${oSelectedProcess.PROCESSID}" eliminado correctamente.`);
+                                this._clearProcessAndPrivilegeSelection();
+
+                                // Recargamos la lista maestra de procesos
+                                const aMasterProcesses = await this._fetchMasterProcesses();
+                                oModel.setProperty("/masterProcesses", aMasterProcesses);
+
+                                // TRUCO: Forzamos que la tabla de procesos se actualice
+                                const oViewsTable = this.byId("viewsTable");
+                                const iSelectedIndex = oViewsTable.getSelectedIndex();
+                                if (iSelectedIndex !== -1) {
+                                    const oSelectedViewContext = oViewsTable.getContextByIndex(iSelectedIndex);
+                                    this.onViewSelectionChange({
+                                        getParameter: (sParam) => sParam === "rowContext" ? oSelectedViewContext : null
+                                    });
+                                }
+
+                            } catch (err) {
+                                MessageBox.error(err.message || "Error al eliminar el proceso.");
+                            } finally {
+                                oModel.setProperty("/loading", false);
+                            }
                         }
                     },
                 }
                 );
             },
-
             /**
              * Muestra un popup para confirmar el borrado de un Privilegio.
              * (Este botón ahora está deshabilitado en la vista, pero dejamos la función)
@@ -1380,6 +1434,109 @@ sap.ui.define(
                 oBinding.sort(oSorter);
             },
 
+
+            //Update
+            _updateMasterLabel: async function (sIdEtiqueta, oData) {
+                const sIdValor = sIdEtiqueta === 'IdVistas' ? oData.VIEWSID : oData.PROCESSID;
+                const sLoggedUser = 'MIGUELLOPEZ'; // Puedes tomarlo de una variable de la clase o configuraciones
+                const sDBServer = 'MongoDB'; // Lo tomamos del endpoint de la otra API
+
+                // La URL que proporcionaste, con los parámetros dinámicos
+                const sApiRoute = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${sLoggedUser}&DBServer=${sDBServer}`;
+
+                // El body basado en tu función updateLabel, adaptado para Vistas/Procesos
+                const oBody = {
+                    operations: [
+                        {
+                            collection: 'values',
+                            action: 'UPDATE',
+                            payload: {
+                                id: sIdValor, // El ID de la vista/proceso que vamos a actualizar
+                                updates: {
+                                    VALOR: sIdValor, // Mantenemos el mismo VALOR
+                                    ALIAS: sIdValor, // Mantenemos el mismo ALIAS
+                                    DESCRIPCION: oData.Descripcion, // La descripción nueva
+                                    id: sIdValor // Repetimos el ID
+                                }
+                            }
+                        }
+                    ]
+                };
+
+                console.log(`Updating ${sIdEtiqueta} with body:`, oBody);
+
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oBody),
+                });
+
+                // Manejo de errores
+                if (!res.ok) {
+                    let msg = `Error HTTP ${res.status}`;
+                    try {
+                        msg = (await res.json()).messageUSR || msg;
+                    } catch (e) {
+                        msg = await res.text();
+                    }
+                    throw new Error(msg);
+                }
+
+                const data = await res.json();
+                if (data.success === false) {
+                    throw new Error(data.messageUSR || "La API de CRUD reportó un error al actualizar");
+                }
+
+                return data;
+            },
+
+            _deleteMasterLabel: async function (sIdValor) {
+                const sLoggedUser = 'MIGUELLOPEZ';
+                const sDBServer = 'MongoDB';
+
+                // URL con los parámetros necesarios
+                const sApiRoute = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${sLoggedUser}&DBServer=${sDBServer}`;
+
+                // Body basado en tu función deleteLabel
+                const oBody = {
+                    operations: [
+                        {
+                            collection: 'values',
+                            action: 'DELETE',
+                            payload: {
+                                id: sIdValor,
+                                IDVALOR: sIdValor
+                            }
+                        }
+                    ]
+                };
+
+                console.log("Deleting master label with ID:", sIdValor, "and body:", oBody);
+
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(oBody),
+                });
+
+                // Manejo de errores
+                if (!res.ok) {
+                    let msg = `Error HTTP ${res.status}`;
+                    try {
+                        msg = (await res.json()).messageUSR || msg;
+                    } catch (e) {
+                        msg = await res.text();
+                    }
+                    throw new Error(msg);
+                }
+
+                const data = await res.json();
+                if (data.success === false) {
+                    throw new Error(data.messageUSR || "La API de CRUD reportó un error al eliminar");
+                }
+
+                return data;
+            },
         });
     }
 );
