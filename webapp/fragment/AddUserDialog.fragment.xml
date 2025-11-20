@@ -17,9 +17,11 @@
             editable="{= !${viewModel>/isEditMode} }" 
           />
           
-          <Label text="Nombre de Usuario" required="true" />
-          <Input value="{formModel>/USERNAME}" />
-
+          <Label text="Nombre del empleado" required="true" />
+          <Input id="usernameInput"
+                 value="{formModel>/USERNAME}"
+                 liveChange=".onUsernameLiveChange" />
+          
           <Label text="Correo Electrónico" required="true" />
           <Input type="Email" value="{formModel>/EMAIL}" />
           
@@ -27,10 +29,15 @@
           <Input value="{formModel>/ALIAS}" />
           
           <Label text="Teléfono" />
-          <Input type="Tel" value="{formModel>/PHONENUMBER}" />
-
-          <Label text="Extensión" />
-          <Input value="{formModel>/EXTENSION}" />
+          <Input id="phoneInput"
+                 type="Tel"
+                 value="{formModel>/PHONENUMBER}"
+                 liveChange=".onPhoneLiveChange" />
+ 
+           <Label text="Extensión" />
+          <Input id="extensionInput"
+                 value="{formModel>/EXTENSION}"
+                 liveChange=".onExtensionLiveChange" />
 
           <Label text="ID Compañía" required="true" />
           <Input type="Number" value="{formModel>/COMPANYID}" />
