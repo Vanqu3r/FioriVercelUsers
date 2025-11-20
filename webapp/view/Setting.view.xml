@@ -15,7 +15,7 @@
                 <ToolbarSpacer />
 
                 <Label text="DB:" class="sapUiTinyMarginEnd" />
-                <Text text="{= ${appModel>/useCosmos} ? 'COSMOS' : 'MONGODB' }"
+                <Text text="{= ${appModel>/useCosmos} ? 'AZURECOSMOS' : 'MongoDB' }"
                     class="sapUiTinyMarginEnd" />
                 <Switch state="{appModel>/useCosmos}" change="onDBChange" />
 
