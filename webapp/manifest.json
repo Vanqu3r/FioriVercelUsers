@@ -54,6 +54,14 @@
                     "fallbackLocale": "en",
                     "async": true
                 }
+            },
+            "appModel": {
+                "type": "sap.ui.model.json.JSONModel",
+                "data": {
+                    "databaseType": "MongoDB",
+                    "useCosmos": false,
+                    "isDarkMode": false
+                }
             }
         },
         "routing": {
@@ -99,6 +107,11 @@
                     "pattern": "profile/{userId}/assignRoles",
                     "name": "assignRoles",
                     "target": "assignRoles"
+                },
+                {
+                    "pattern": "setting",
+                    "name": "setting",
+                    "target": "setting"
                 }
             ],
             "targets": {
@@ -131,6 +144,10 @@
                     "viewId": "RolesAssignment",
                     "viewName": "RolesAssignment",
                     "viewLevel": 3
+                },
+                "setting": {
+                    "viewId": "setting",
+                    "viewName": "setting"
                 }
             }
         }

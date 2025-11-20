@@ -1,0 +1,31 @@
+<mvc:View
+    controllerName="com.my.users.controller.Setting"
+    displayBlock="true"
+    xmlns="sap.m"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns:core="sap.ui.core">
+
+    <Page
+        id="settingPage"
+        title="Ajustes"
+        class="sapUiContentPadding sapUiResponsiveContentPadding">
+
+        <customHeader>
+            <OverflowToolbar>
+                <ToolbarSpacer />
+
+                <Label text="DB:" class="sapUiTinyMarginEnd" />
+                <Text text="{= ${appModel>/useCosmos} ? 'AZURECOSMOS' : 'MongoDB' }"
+                    class="sapUiTinyMarginEnd" />
+                <Switch state="{appModel>/useCosmos}" change="onDBChange" />
+
+                <Label text="Dark Mode:" class="sapUiTinyMarginBeginEnd" />
+                <Switch state="{appModel>/isDarkMode}" change="onThemeChange" />
+            </OverflowToolbar>
+        </customHeader>
+
+        <content>
+        </content>
+    </Page>
+
+</mvc:View>

@@ -274,20 +274,70 @@ sap.ui.define(
 
             //Barra de busqueda
             onSearch: function (oEvent) {
-                const sQuery = oEvent.getParameter("query");
-                const oTable = this.byId("usersTable");
-                const oBinding = oTable.getBinding("items");
+                // BRIT: Obtener el texto ingresado (liveChange usa newValue, Search usa query)
+                var sQuery =
+                    oEvent.getParameter("query") ||
+                    oEvent.getParameter("newValue") ||
+                    oEvent.getParameter("value") ||
+                    "";
 
-                if (sQuery) {
-                    const oFilter = new Filter({
-                        path: "USERNAME",
-                        operator: FilterOperator.Contains,
-                        value1: sQuery,
-                    });
-                    oBinding.filter([oFilter]);
-                } else {
-                    oBinding.filter([]); // Quitar filtro si la búsqueda está vacía
+                sQuery = (sQuery || "").toString().trim();
+
+                // BRIT: Obtener el campo/columna seleccionado en el ComboBox
+                var sField = this.byId("searchFieldSelect") && this.byId("searchFieldSelect").getSelectedKey();
+                if (!sField) {
+                    // Si no hay campo seleccionado, no filtrar
+                    return;
                 }
+
+                var oTable = this.byId("usersTable");
+                if (!oTable) {
+                    return;
+                }
+                var oBinding = oTable.getBinding("items");
+                if (!oBinding) {
+                    return;
+                }
+
+                // Si la búsqueda está vacía => quitar filtros
+                if (!sQuery) {
+                    oBinding.filter([]);
+                    return;
+                }
+
+                // BRIT: Normalizar query para comparaciones
+                var sLower = sQuery.toLowerCase();
+
+                // BRIT: Manejo especial para campos booleanos (ACTIVED)
+                if (sField === "ACTIVED") {
+                    var bValue;
+                    if (sLower.indexOf("act") !== -1 || sLower === "true") {
+                        bValue = true;
+                    } else if (sLower.indexOf("inact") !== -1 || sLower === "false") {
+                        bValue = false;
+                    } else {
+                        // Si no se identifica, no aplicamos filtro para ACTIVED
+                        oBinding.filter([]);
+                        return;
+                    }
+                    var oFilterBool = new Filter({
+                        path: sField,
+                        operator: FilterOperator.EQ,
+                        value1: bValue,
+                    });
+                    oBinding.filter([oFilterBool]);
+                    return;
+                }
+
+                // BRIT: Filtro 'contains' para encontrar en inicio/medio/final (case-insensitive)
+                //       UI5 FilterOperator.Contains hace match de substrings en la propiedad
+                var oFilter = new Filter({
+                    path: sField,
+                    operator: FilterOperator.Contains,
+                    value1: sQuery,
+                });
+
+                oBinding.filter([oFilter]);
             },
 
             //Boton de información.
