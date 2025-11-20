@@ -41,10 +41,17 @@ sap.ui.define(
             _sBaseUrl: "http://localhost:3333/api",
 
             // Estos son los parámetros que siempre le pasamos a las APIs
-            _sApiParams: "dbserver=MongoDB&LoggedUser=AGUIZARE",
-
+            _getApiParams: function () {
+                // Lee el tipo de base de datos del modelo de la aplicación.
+                // Usamos '?' para asegurar que el modelo exista.
+                const sDBType = this._oAppModel?.getProperty("/databaseType") || "MongoDB";
+                return `dbserver=${sDBType}&LoggedUser=AGUIZARE`;
+            },
             // onInit es la primera función que se ejecuta cuando se carga la página
             onInit: function () {
+
+                //llama a toda la app
+                this._oAppModel = this.getOwnerComponent().getModel("appModel");
 
                 // Este JSONModel es como el "cerebro" de nuestra vista.
                 // Guardamos TODO aquí para que la vista lo pueda ver.
@@ -95,13 +102,21 @@ sap.ui.define(
                 this.getView().setModel(oViewModel, "viewModel");
 
                 // Ahora, llamamos a la función que trae los datos iniciales.
-                this.loadInitialData();
+                const oRouter = this.getOwnerComponent().getRouter();
+
+                // Asume que la ruta que carga esta vista se llama "Application" (revisa tu manifest.json)
+                oRouter.getRoute("application").attachPatternMatched(this._onRouteMatched, this);
+                //this.loadInitialData();
             },
 
             /**
              * Carga los datos iniciales.
              * Llama a 3 APIs al mismo tiempo para que sea más rápido.
              */
+            _onRouteMatched: function () {
+                // Llama a la función que recarga los datos desde la API
+                this.loadInitialData();
+            },
             loadInitialData: async function () {
                 const oModel = this.getView().getModel("viewModel");
                 // Muestra el spinner grande
@@ -835,7 +850,7 @@ sap.ui.define(
              * La API "gorda": trae TODAS las asignaciones de apps, vistas, procesos y privilegios.
              */
             _fetchAppData: async function () {
-                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=getAplications&${this._sApiParams}`;
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=getAplications&${this._getApiParams()}`;
 
                 const res = await fetch(sApiRoute, {
                     method: "POST",
@@ -996,7 +1011,7 @@ sap.ui.define(
              * API para ASIGNAR una Vista (tabla 1).
              */
             _assignViewToApp: async function (sAppId, sViewId) {
-                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=addView&${this._sApiParams}`;
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=addView&${this._getApiParams()}`;
 
                 // El 'body' raro que necesita esta API
                 const oBody = {
@@ -1029,7 +1044,7 @@ sap.ui.define(
              * API para DESASIGNAR una Vista (tabla 1).
              */
             _unassignViewFromApp: async function (sAppId, sViewId) {
-                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardView&${this._sApiParams}`;
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardView&${this._getApiParams()}`;
 
                 const oBody = {
                     appId: sAppId,
@@ -1123,7 +1138,7 @@ sap.ui.define(
              * API para ASIGNAR un Proceso (tabla 2).
              */
             _assignProcessToView: async function (sAppId, sViewId, sProcessId) {
-                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=addProcess&${this._sApiParams}`;
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=addProcess&${this._getApiParams()}`;
 
                 const oBody = {
                     appId: sAppId,
@@ -1152,7 +1167,7 @@ sap.ui.define(
              * API para DESASIGNAR un Proceso (tabla 2).
              */
             _unassignProcessFromView: async function (sAppId, sViewId, sProcessId) {
-                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardProcess&${this._sApiParams}`;
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardProcess&${this._getApiParams()}`;
 
                 const oBody = {
                     appId: sAppId,
@@ -1251,7 +1266,7 @@ sap.ui.define(
              * API para ASIGNAR un Privilegio (tabla 3).
              */
             _assignPrivilegeToProcess: async function (sAppId, sViewId, sProcessId, sPrivilegeId) {
-                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=addPrivilege&${this._sApiParams}`;
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=addPrivilege&${this._getApiParams()}`;
 
                 // Este es el 'body' que nos pidieron
                 const oBody = {
@@ -1285,7 +1300,7 @@ sap.ui.define(
              */
             _unassignPrivilegeFromProcess: async function (sAppId, sViewId, sProcessId, sPrivilegeId) {
                 // Esta es la API que confirmaste para borrar
-                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardPrivilege&${this._sApiParams}`;
+                const sApiRoute = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardPrivilege&${this._getApiParams()}`;
 
                 // Usa el mismo formato de 'body' que la de añadir
                 const oBody = {

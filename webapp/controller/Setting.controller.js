@@ -20,7 +20,7 @@ sap.ui.define([
          */
         onDBChange: function (oEvent) {
             const bState = oEvent.getParameter("state");
-            const sDBType = bState ? "COSMOS" : "MONGODB";
+            const sDBType = bState ? "AZURECOSMOS" : "MongoDB";
             
             // Obtenemos el modelo global y actualizamos la variable "databaseType"
             const oAppModel = this.getOwnerComponent().getModel("appModel");

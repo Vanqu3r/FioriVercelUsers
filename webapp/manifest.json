@@ -58,7 +58,7 @@
             "appModel": {
                 "type": "sap.ui.model.json.JSONModel",
                 "data": {
-                    "databaseType": "MONGODB",
+                    "databaseType": "MongoDB",
                     "useCosmos": false,
                     "isDarkMode": false
                 }
