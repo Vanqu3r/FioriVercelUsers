@@ -11,30 +11,30 @@
       <f:SimpleForm editable="true" layout="ResponsiveGridLayout">
         <f:content>
           
-          <Label text="User ID" required="true" />
-          <Input 
-            value="{formModel>/USERID}" 
-            editable="{= !${viewModel>/isEditMode} }" 
-          />
+          <!-- UserID generado automáticamente; no solicitar al usuario -->
           
-          <Label text="Nombre del empleado" required="true" />
+          <Label text="Nombre de Usuario" required="true" />
           <Input id="usernameInput"
                  value="{formModel>/USERNAME}"
                  liveChange=".onUsernameLiveChange" />
-          
-          <Label text="Correo Electrónico" required="true" />
-          <Input type="Email" value="{formModel>/EMAIL}" />
-          
+
           <Label text="Alias" />
-          <Input value="{formModel>/ALIAS}" />
-          
+          <Input id="aliasInput"
+                 value="{formModel>/ALIAS}" />
+
+          <Label text="Correo Electrónico" required="true" />
+          <Input id="emailInput"
+                 type="Email"
+                 value="{formModel>/EMAIL}"
+                 liveChange=".onEmailLiveChange" />
+
           <Label text="Teléfono" />
           <Input id="phoneInput"
                  type="Tel"
                  value="{formModel>/PHONENUMBER}"
                  liveChange=".onPhoneLiveChange" />
- 
-           <Label text="Extensión" />
+
+          <Label text="Extensión" />
           <Input id="extensionInput"
                  value="{formModel>/EXTENSION}"
                  liveChange=".onExtensionLiveChange" />

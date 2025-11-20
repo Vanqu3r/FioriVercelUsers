@@ -68,6 +68,9 @@
                 id="usersTable"
                 inset="false"
                 mode="SingleSelectMaster"
+                growing="true"
+                growingScrollToLoad="true"
+                growingThreshold="50"
                 items="{
           path: 'usersModel>/users'
         }"
