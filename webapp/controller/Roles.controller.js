@@ -16,6 +16,10 @@ sap.ui.define([
         const sDBType = this._oAppModel?.getProperty("/databaseType") || "MongoDB";
         return `DBServer=${sDBType}&LoggedUser=AQUIZARE`;
       },
+      _getApiParamsApps: function () {
+        const sDBType = this._oAppModel?.getProperty("/databaseType") || "MongoDB";
+        return `dbserver=${sDBType}&LoggedUser=AQUIZARE`;
+      },
       onInit: function () {
         this._oAppModel = this.getOwnerComponent().getModel("appModel");
 
@@ -71,7 +75,7 @@ sap.ui.define([
 
       _getAllApplications: async function () {
         try {
-          const response = await fetch(`${this._sBaseUrl}/application/crud?ProcessType=getAplications&${this._getApiParams()}`, {
+          const response = await fetch(`${this._sBaseUrl}/application/crud?ProcessType=getAplications&${this._getApiParamsApps()}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" }
           });
