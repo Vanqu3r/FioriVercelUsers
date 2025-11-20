@@ -1,6 +1,7 @@
 <mvc:View
     controllerName="com.my.users.controller.RolesAssignment"
     xmlns:mvc="sap.ui.core.mvc"
+    xmlns:core="sap.ui.core"
     xmlns="sap.m"
     displayBlock="true">
 
@@ -16,6 +17,7 @@
                 id="rolesTable"
                 mode="MultiSelect"
                 inset="false"
+                selectionChange=".onRowSelectRole"
                 items="{
                     path: 'roles>/value',
                     sorter: { path: 'ROLENAME' }
@@ -26,6 +28,27 @@
                     <Toolbar>
                         <Title text="Roles Disponibles" level="H2" />
                         <ToolbarSpacer />
+                        <SearchField
+                            id="searchRolesField"
+                            width="20rem"
+                            placeholder="Buscar por nombre o id..."
+                            search=".onSearchRole"
+                            liveChange=".onSearchRole" />
+                        <Button
+                            id="addRoleButton"
+                            icon="sap-icon://add"
+                            text="Insertar"
+                            press=".onAddRole" />
+                        <Button
+                            id="editRoleButton"
+                            icon="sap-icon://edit"
+                            text="Actualizar"
+                            press=".onEditRole" />
+                        <Button
+                            id="deleteRoleButton"
+                            icon="sap-icon://delete"
+                            text="Eliminar"
+                            press=".onDeleteRole" />
                         <Button 
                             id="assignRoleButton"
                             text="Asignar Seleccionados" 
@@ -56,6 +79,9 @@
                         </cells>
                     </ColumnListItem>
                 </items>
+                <customData>
+                    <core:CustomData key="selectionEvent" value="true" />
+                </customData>
             </Table>
         </content>
     </Page>
