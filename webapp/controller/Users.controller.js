@@ -25,6 +25,10 @@ sap.ui.define(
                     ALIAS: "",
                     PHONENUMBER: "",
                     EXTENSION: "",
+                    BIRTHDATE: "", // yyyy-MM-dd
+                    PROFILE_PIC_URL: "",
+                    ACTIVED: true,
+                    DELETED: false
                 };
             },
 

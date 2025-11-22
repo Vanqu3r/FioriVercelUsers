@@ -20,7 +20,7 @@ sap.ui.define([
             });
             this.getView().setModel(oViewModel, "view");
 
-            // Asumimos que getRouter() viene de BaseController
+            //  getRouter() viene de BaseController
             this.getRouter().getRoute("assignRoles").attachPatternMatched(this._onRouteMatched, this);
         },
 
