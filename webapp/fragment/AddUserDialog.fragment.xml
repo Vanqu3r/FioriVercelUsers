@@ -63,6 +63,18 @@
           <Label text="ID CEDI" required="true" />
           <Input type="Number" value="{formModel>/CEDIID}" />
 
+          <Label text="Fecha de Cumpleaños" />
+          <DatePicker value="{formModel>/BIRTHDATE}" displayFormat="yyyy-MM-dd" valueFormat="yyyy-MM-dd" />
+
+          <Label text="URL de Imagen de Perfil" />
+          <Input value="{formModel>/PROFILE_PIC_URL}" />
+
+          <Label text="Activo" />
+          <Switch state="{formModel>/ACTIVED}" />
+
+          <Label text="Borrado" />
+          <Switch state="{formModel>/DELETED}" />
+
         </f:content>
       </f:SimpleForm>
     </content>

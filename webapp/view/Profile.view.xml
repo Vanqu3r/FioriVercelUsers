@@ -41,13 +41,16 @@
                 <ObjectHeader
                     title="{/value/0/data/0/dataRes/USERNAME}" 
                     id="profileObjectHeader"
-                    icon="sap-icon://person-placeholder"
+                    icon="{/value/0/data/0/dataRes/PROFILE_PIC_URL}" 
                     responsive="true"
                     backgroundDesign="Solid"
                     class="sapUiSmallMarginBottom">
                     <attributes>
                         <ObjectAttribute text="{i18n>userIDLabel}: {/value/0/data/0/dataRes/USERID}" />
                         <ObjectAttribute text="{/value/0/data/0/dataRes/ALIAS}" />
+                        <ObjectAttribute text="Cumpleaños: {= ${/value/0/data/0/dataRes/BIRTHDATE} ? ${/value/0/data/0/dataRes/BIRTHDATE}.split('T')[0] : '' }" />
+                        <ObjectAttribute text="Activo: {= ${/value/0/data/0/dataRes/ACTIVED} ? 'Sí' : 'No' }" />
+                        <ObjectAttribute text="Borrado: {= ${/value/0/data/0/dataRes/DELETED} ? 'Sí' : 'No' }" />
                     </attributes>
                 </ObjectHeader>
                 
@@ -82,8 +85,8 @@
                             <Label text="{i18n>aliasLabel}" />
                             <Text text="{/value/0/data/0/dataRes/ALIAS}" /> 
                         
-                            <Label text="{i18n>cedulaIDLabel}" />
-                            <Text text="{/value/0/data/0/dataRes/CEDULAID}" />
+                            <Label text="Fecha de Cumpleaños" />
+                            <Text text="{= ${/value/0/data/0/dataRes/BIRTHDATE} ? ${/value/0/data/0/dataRes/BIRTHDATE}.split('T')[0] : '' }" />
 
                             <core:Title text="{i18n>contactInfoTitle}" />
                             
