@@ -58,12 +58,12 @@
                                     selectionMode="Single"
                                     rowSelectionChange=".onViewSelectionChange"
                                     visibleRowCount="8"
-                                    ariaLabelledBy="title">
-
-                                    <!-- Muestra indicador de "busy" en cada fila cuando carga
-                                    información -->
+                                    ariaLabelledBy="title"
+                                >
                                     <t:rowSettingsTemplate>
-                                        <t:RowSettings busy="{viewModel>_busy}" />
+                                        <t:RowSettings
+                                            busy="{viewModel>_busy}"
+                                            highlight="{viewModel>_highlightState}" />
                                     </t:rowSettingsTemplate>
 
                                     <!-- Barra de herramientas de la tabla -->
@@ -164,7 +164,12 @@
                                             rows="{viewModel>/filteredProcesses}"
                                             selectionMode="Single"
                                             rowSelectionChange=".onProcessSelectionChange"
-                                            visibleRowCount="8">
+                                            visibleRowCount="8"
+                                         >
+                                         <t:rowSettingsTemplate>
+        <t:RowSettings 
+            busy="{viewModel>_busy}"
+            highlight="{viewModel>_highlightState}" /> </t:rowSettingsTemplate>
 
                                             <t:toolbar>
                                                 <Toolbar>
@@ -257,7 +262,8 @@
                                             rows="{viewModel>/filteredPrivileges}"
                                             selectionMode="Single"
                                             rowSelectionChange=".onPrivilegeSelectionChange"
-                                            visibleRowCount="8">
+                                            visibleRowCount="8"
+                                        >
 
                                             <t:rowSettingsTemplate>
                                                 <t:RowSettings busy="{viewModel>_busy}" />
@@ -265,7 +271,7 @@
 
                                             <t:toolbar>
                                                 <Toolbar>
-                                                    
+
                                                     <ToolbarSpacer />
 
 
