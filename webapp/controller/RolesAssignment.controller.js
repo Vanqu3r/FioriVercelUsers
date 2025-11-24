@@ -210,7 +210,12 @@ sap.ui.define([
         },
 
         _updateRole: function () {
-            const oUpdatedRoleData = this._getRoleFormModel().getData();
+            const oRawData = this._getRoleFormModel().getData();
+            const oUpdatedRoleData = this._cleanRolePayload(oRawData);
+
+            delete oUpdatedRoleData._id;
+            delete oUpdatedRoleData.__v;
+
             if (!oUpdatedRoleData.ROLEID) {
                 MessageBox.error("Falta el ID del rol para actualizar.");
                 return;
@@ -236,6 +241,40 @@ sap.ui.define([
                     console.error("Error al actualizar rol:", error);
                     MessageBox.error("No se pudo actualizar el rol: " + error.message);
                 });
+        },
+
+        _cleanRolePayload: function (oDirtyRole) {
+            // 1. Estructura base permitida
+            const oCleanRole = {
+                ROLEID: oDirtyRole.ROLEID,
+                ROLENAME: oDirtyRole.ROLENAME,
+                DESCRIPTION: oDirtyRole.DESCRIPTION,
+                ACTIVED: oDirtyRole.ACTIVED,
+                DELETED: oDirtyRole.DELETED,
+                PROCESS: [] // Reiniciamos los procesos para limpiarlos también
+            };
+
+            // 2. Limpiamos el array de PROCESS si existe
+            if (oDirtyRole.PROCESS && Array.isArray(oDirtyRole.PROCESS)) {
+                oCleanRole.PROCESS = oDirtyRole.PROCESS.map(proc => {
+                    // Por cada proceso, copiamos solo lo necesario
+                    const cleanProc = {
+                        NAMEAPP: proc.NAMEAPP,
+                        PROCESSID: proc.PROCESSID,
+                        PRIVILEGE: []
+                    };
+
+                    // 3. Limpiamos los PRIVILEGE dentro del proceso
+                    if (proc.PRIVILEGE && Array.isArray(proc.PRIVILEGE)) {
+                        cleanProc.PRIVILEGE = proc.PRIVILEGE.map(priv => {
+                            return { PRIVILEGEID: priv.PRIVILEGEID };
+                        });
+                    }
+                    return cleanProc;
+                });
+            }
+
+            return oCleanRole;
         },
 
         onDeleteRole: function () {

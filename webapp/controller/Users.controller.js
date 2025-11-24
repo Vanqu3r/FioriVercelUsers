@@ -229,52 +229,91 @@ sap.ui.define(
 
             // Lógica de 'Actualizar' (NUEVA)
             _updateUser: function () {
-                const oUpdatedUserData = this.getView().getModel("formModel").getData();
-                delete oUpdatedUserData._id;
-                delete oUpdatedUserData.REGUSER;
-                delete oUpdatedUserData.MODUSER;
-                delete oUpdatedUserData.ACTIVED;
-                delete oUpdatedUserData.DELETED;
-                delete oUpdatedUserData.REGDATE;
-                delete oUpdatedUserData.REGTIME;
-                delete oUpdatedUserData.MODDATE;
-                delete oUpdatedUserData.MODTIME;
-                delete oUpdatedUserData.__v;
+            // 1. Obtenemos los datos y hacemos una COPIA PROFUNDA para no afectar la vista
+            const oModelData = this.getView().getModel("formModel").getData();
+            const oUpdatedUserData = JSON.parse(JSON.stringify(oModelData));
 
-                console.log(oUpdatedUserData);
-                const oFinalPayload = { usuario: oUpdatedUserData };
+            // 2. Borramos campos de cabecera que no queremos enviar (Lógica de Negocio)
+            delete oUpdatedUserData.REGUSER;
+            delete oUpdatedUserData.MODUSER;
+            delete oUpdatedUserData.ACTIVED;
+            delete oUpdatedUserData.DELETED;
+            delete oUpdatedUserData.REGDATE;
+            delete oUpdatedUserData.REGTIME;
+            delete oUpdatedUserData.MODDATE;
+            delete oUpdatedUserData.MODTIME;
 
-                const sUrl =
-                    "http://localhost:3333/api/users/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=AGUIZARE";
+            // 3. LIMPIEZA TÉCNICA (Aquí llamamos a la función nueva del PASO 1)
+            // Esto borrará _id y __v del usuario, de sus roles, de sus procesos, etc.
+            this._deepClean(oUpdatedUserData);
 
-                fetch(sUrl, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(oFinalPayload),
-                })
-                    .then((response) => {
-                        if (!response.ok) {
-                            return response.json().then((err) => {
-                                throw new Error(err.message || "Error del servidor");
-                            });
-                        }
-                        return response.json();
-                    })
-                    .then((data) => {
-                        MessageToast.show("Usuario actualizado correctamente.");
-                        this._loadUsersFromAPI(); // Refrescar la tabla
-                        this.getView()
-                            .getModel("viewModel")
-                            .setProperty("/selectedUser", null); // Limpiar selección
-                        this.onCancelForm(); // Cerrar el diálogo
-                    })
-                    .catch((error) => {
-                        console.error("Error al actualizar usuario:", error);
-                        MessageBox.error(
-                            "No se pudo actualizar el usuario: " + error.message
-                        );
+            // 4. Formateo de Fecha (Igual que antes)
+            if (oUpdatedUserData.BIRTHDATE) {
+                let sFecha = oUpdatedUserData.BIRTHDATE;
+                // Validación extra por si viene como objeto
+                if (typeof sFecha !== 'string') {
+                    try {
+                        sFecha = new Date(sFecha).toISOString();
+                    } catch (e) {
+                        console.error("Error convirtiendo fecha:", e);
+                    }
+                }
+                // Cortamos la fecha
+                if (sFecha && sFecha.includes("T")) {
+                    oUpdatedUserData.BIRTHDATE = sFecha.split("T")[0];
+                }
+            }
+
+            console.log("Payload FINAL (Super Limpio):", oUpdatedUserData);
+
+            // 5. Empaquetado y envío
+            const oFinalPayload = { usuario: oUpdatedUserData };
+
+            const sUrl = "http://localhost:3333/api/users/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=AGUIZARE";
+
+            fetch(sUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(oFinalPayload),
+            })
+            .then((response) => {
+                if (!response.ok) {
+                    return response.json().then((err) => {
+                        throw new Error(err.message || "Error del servidor");
                     });
-            },
+                }
+                return response.json();
+            })
+            .then((data) => {
+                MessageToast.show("Usuario actualizado correctamente.");
+                this._loadUsersFromAPI(); 
+                this.getView().getModel("viewModel").setProperty("/selectedUser", null);
+                this.onCancelForm(); 
+            })
+            .catch((error) => {
+                console.error("Error al actualizar usuario:", error);
+                MessageBox.error("No se pudo actualizar el usuario: " + error.message);
+            });
+        },
+
+            _deepClean: function (obj) {
+            if (obj !== null && typeof obj === "object") {
+                // Si es un objeto (y no un array), borramos las propiedades prohibidas
+                if (!Array.isArray(obj)) {
+                    delete obj._id;
+                    delete obj.__v;
+                }
+
+                // Recorremos sus hijos para limpiarlos también (Recursividad)
+                Object.keys(obj).forEach((key) => {
+                    const value = obj[key];
+                    if (typeof value === "object" && value !== null) {
+                        this._deepClean(value);
+                    }
+                });
+            }
+            return obj;
+        },
 
             //Barra de busqueda
             onSearch: function (oEvent) {
