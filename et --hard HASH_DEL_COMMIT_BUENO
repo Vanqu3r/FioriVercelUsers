@@ -1,0 +1,16 @@
+[33m5650de8[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmaster[m[33m, [m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m)[m Merge branch 'brit'
+[33m3463824[m[33m ([m[1;32mbrit[m[33m)[m Validacion de nombre telefono y extension
+[33m8e613e0[m "Ingresando el crud de rol, haciendo pull"
+[33m3a62eff[m Agregando CRUD de roles en tabla de Asignar Rol
+[33m096a0b8[m Mejor documentacion
+[33m2a42286[m DB dinamicas
+[33md60a955[m Merge branch 'master' of https://github.com/AmirPraiz/PF-IW-2025-Users-Fiori-Version2
+[33m5b76454[m Crud app acabado
+[33m85b066b[m Merge pull request #1 from AmirPraiz/brit
+[33m3921612[m filtros a apps
+[33ma084213[m Apps 90%
+[33m5f0f729[m[33m ([m[1;31morigin/brit[m[33m)[m Barra de búsqueda por filtros
+[33m49a845c[m Esta fea la API
+[33m839adbd[m Modo Oscuro y select de tipoBD
+[33m858b618[m Agregacion de Aplicaciones
+[33m1d102eb[m Proyecto SAP-Fiori, agregando perfil y asignación de rol

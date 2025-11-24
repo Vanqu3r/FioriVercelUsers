@@ -1,20 +1,22 @@
 sap.ui.define(
     [
-        "sap/ui/core/mvc/Controller",
-        "sap/ui/model/json/JSONModel",
-        "sap/m/MessageToast",
-        "sap/m/MessageBox",
-        "sap/ui/core/Fragment",
-        "sap/ui/model/Filter",
-        "sap/ui/model/FilterOperator",
-        "sap/ui/core/UIComponent", // Añadido para obtener el Router
+        "sap/ui/core/mvc/Controller", //    Controlador base
+        "sap/ui/model/json/JSONModel", // Modelo JSON
+        "sap/m/MessageToast", //   Mensajes emergentes
+        "sap/m/MessageBox", //   Cuadros de diálogo
+        "sap/ui/core/Fragment", //   Fragmentos UI5
+        "sap/ui/model/Filter", //   Filtros para búsqueda
+        "sap/ui/model/FilterOperator", // Operadores de filtro
+        "sap/ui/core/UIComponent", // Componente UI5 para routing
     ],
     function (Controller, JSONModel, MessageToast, MessageBox, Fragment, Filter, FilterOperator, UIComponent) {
         "use strict";
 
-        return Controller.extend("com.my.users.controller.Users", {
+        return Controller.extend("com.my.users.controller.Users", { // Nombre completo del controlador
             //Esquema del JSON para un nuevo usuario
-            _getBlankUser: function () {
+            // dicho esqueña tiene propiedades y valores por defecto
+            // más adelante se usa para resetear el formulario
+            _getBlankUser: function () { // _GETBLANKUSER es un método privado que devuelve los valores por defecto de un nuevo usuario
                 return {
                     USERID: "",
                     USERNAME: "",
@@ -25,19 +27,22 @@ sap.ui.define(
                     ALIAS: "",
                     PHONENUMBER: "",
                     EXTENSION: "",
-                    BIRTHDATE: "", // yyyy-MM-dd
-                    PROFILE_PIC_URL: "",
-                    ACTIVED: true,
-                    DELETED: false
                 };
             },
-
+            // Método de inicialización del controlador
+            // el controlador sirve para manejar la lógica de la vista Users.view.xml
+            // aquí se configuran los modelos y se cargan los datos iniciales
+            // onInit es un método estándar llamado al crear la vista 
             onInit: function () {
                 // Crear modelo vacío
-                const oModel = new JSONModel({
-                    users: [],
+                // la constante oModel es local a onInit pero luego se asigna a la vista y sirve para manipular los datos de usuarios
+                const oModel = new JSONModel({ // (nomenclatura en SAPUI5 para objetos).
+                    users: [], // en este array se cargarán los usuarios desde la API
                 });
-                this.getView().setModel(oModel, "usersModel");
+                this.getView(). //obtiene la vista a la que pertenece este controlador
+                setModel(oModel, "usersModel"); // asigna el modelo a la vista con nombre "usersModel"
+                
+                // Modelo para estado de la vista (selección, modo edición)
                 const oViewModel = new JSONModel({
                     selectedUser: null,
                     isEditMode: false,
@@ -46,27 +51,28 @@ sap.ui.define(
                 // Cargar datos desde la API
                 this._loadUsersFromAPI();
                 //crear el modelo con los datos
-
-                const oFormModel = new JSONModel(this._getBlankUser());
-                this.getView().setModel(oFormModel, "formModel");
+                
+                // Modelo para el formulario de usuario (agregar/editar)
+                const oFormModel = new JSONModel(this._getBlankUser()); // inicializa con datos en blanco
+                this.getView().setModel(oFormModel, "formModel"); // asigna el modelo a la vista con nombre "formModel"
             },
             
-            // Función estándar para obtener el router
+            // Función estándar para obtener el router. El router maneja la navegación entre vistas
             getRouter: function () {
                 return UIComponent.getRouterFor(this);
             },
 
             _loadUsersFromAPI: function () {
-                const oModel = this.getView().getModel("usersModel");
-                const sUrl =
+                const oModel = this.getView().getModel("usersModel"); // Obtener el modelo de usuarios y asignarlo a oModel. oModel sirve para manipular los datos de usuarios
+                const sUrl = // URL de la API para obtener todos los usuarios
                     "http://localhost:3333/api/users/crud?ProcessType=getAll&DBServer=MongoDB&LoggedUser=AGUIZARE";
 
-                const requestBody = {
+                const requestBody = { // Cuerpo de la solicitud (vacío en este caso)
                     usuario: {},
                 };
 
-                fetch(sUrl, {
-                    method: "POST",
+                fetch(sUrl, { // Realiza la solicitud fetch a la URL. Fetch es una API web para hacer solicitudes HTTP
+                    method: "POST",  // El método POST se usa para enviar datos al servidor, en este caso para obtener datos de usuarios
                     headers: {
                         "Content-Type": "application/json",
                     },
@@ -79,11 +85,11 @@ sap.ui.define(
                         return response.json();
                     })
                     .then((data) => {
-                        const users = data?.value?.[0]?.data?.[0]?.dataRes || [];
+                        const users = data?.value?.[0]?.data?.[0]?.dataRes || []; // Extrae el array de usuarios de la respuesta
 
-                        if (!Array.isArray(users) || users.length === 0) {
-                            MessageToast.show("No se encontraron usuarios.");
-                            oModel.setProperty("/users", []);
+                        if (!Array.isArray(users) || users.length === 0) { /// si el arreglo no es válido o está vacío
+                            MessageToast.show("No se encontraron usuarios."); //MessageToeast muestra un mensaje emergente
+                            oModel.setProperty("/users", []); // establece el array de usuarios en vacío en el modelo
                             return;
                         }
 
@@ -100,35 +106,37 @@ sap.ui.define(
             },
 
             onRefresh: function () {
-                this._loadUsersFromAPI();
+                this._loadUsersFromAPI(); // Recarga los usuarios desde la API
             },
 
             onAddUser: function () {
-                var oView = this.getView();
+                var oView = this.getView(); // Obtiene la vista actual y lo asigna a oView. oView sirve para manipular la vista actual
 
-                this.getView().getModel("viewModel").setProperty("/isEditMode", false);
+                this.getView().getModel("viewModel").setProperty("/isEditMode", false); // La propiedad de edición es falsa al agregar un nuevo usuario
 
-                this.getView().getModel("formModel").setData(this._getBlankUser());
+                this.getView().getModel("formModel").setData(this._getBlankUser()); // Resetea el modelo del formulario a valores en blanco
 
-                if (!this._pUserFormDialog) {
+                if (!this._pUserFormDialog) { // Si el diálogo no está cargado, lo carga
                     this._pUserFormDialog = Fragment.load({
+                        id: oView.getId(),
                         name: "com.my.users.fragment.AddUserDialog",
                         type: "XML",
                         controller: this,
                     }).then(function (oDialog) {
                         oView.addDependent(oDialog);
+                        this._oUserFormDialog = oDialog;
                         return oDialog;
-                    });
+                    }.bind(this));
                 }
-
                 this._pUserFormDialog.then(function (oDialog) {
+                    this._oUserFormDialog = oDialog;
                     oDialog.open();
-                });
+                }.bind(this));
             },
 
             onEditUser: function () {
-                var oView = this.getView();
-                const oSelectedUser = this.getView()
+                var oView = this.getView();  // Obtiene la vista actual y lo asigna a oView. oView sirve para manipular la vista actual
+                const oSelectedUser = this.getView() //obtiene el usuario seleccionado del modelo de vista
                     .getModel("viewModel")
                     .getProperty("/selectedUser");
 
@@ -138,15 +146,18 @@ sap.ui.define(
                     .getModel("formModel")
                     .setData(JSON.parse(JSON.stringify(oSelectedUser)));
 
-                if (!this._pUserFormDialog) {
+                if (!this._pUserFormDialog) { //sino existe el dialogo para agregar a un nuevo usuario, en este caso editar, lo carga
                     this._pUserFormDialog = Fragment.load({
+                        id: oView.getId(),
                         name: "com.my.users.fragment.AddUserDialog",
                         type: "XML",
                         controller: this,
                     }).then(function (oDialog) {
                         oView.addDependent(oDialog);
+                        // Guardar la instancia para acceder a los inputs del fragment
+                        this._oUserFormDialog = oDialog;
                         return oDialog;
-                    });
+                    }.bind(this));
                 }
                 this._pUserFormDialog.then(function (oDialog) {
                     oDialog.open();
@@ -154,16 +165,39 @@ sap.ui.define(
             },
 
             onCancelForm: function () {
-                this._pUserFormDialog.then(function (oDialog) {
-                    oDialog.close();
-                });
+                if (this._oUserFormDialog) {
+                    this._oUserFormDialog.close();
+                }
             },
 
             onSaveUser: function () {
-                const bIsEditMode = this.getView()
-                    .getModel("viewModel")
-                    .getProperty("/isEditMode");
+                var oNameInput = this.byId("usernameInput");
+                var oEmailInput = this.byId("emailInput");
 
+                var sName = oNameInput ? (oNameInput.getValue() || "").trim() : "";
+                var sEmail = oEmailInput ? (oEmailInput.getValue() || "").trim() : "";
+
+                var bNameOk = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/.test(sName);
+                if (!bNameOk) {
+                    if (oNameInput) {
+                        oNameInput.setValueState("Error");
+                        oNameInput.setValueStateText("Sólo letras y espacios (ej: Roberto Velazquez)");
+                    }
+                    MessageBox.error("Empleado inválido. Corrige antes de guardar.");
+                    return;
+                }
+
+                var bEmailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(sEmail);
+                if (!bEmailOk) {
+                    if (oEmailInput) {
+                        oEmailInput.setValueState("Error");
+                        oEmailInput.setValueStateText("Introduce un correo válido (ej: usuario@dominio.com)");
+                    }
+                    MessageBox.error("Correo inválido. Corrige antes de guardar.");
+                    return;
+                }
+
+                var bIsEditMode = this.getView().getModel("viewModel").getProperty("/isEditMode");
                 if (bIsEditMode) {
                     this._updateUser();
                 } else {
@@ -171,110 +205,234 @@ sap.ui.define(
                 }
             },
 
+            // Genera un USERID legible y único: slug del nombre + sufijo con timestamp
+            _generateUserId: function (sUsername) {
+                var s = (sUsername || "").toString().trim().toLowerCase();
+                // mantener sólo letras y espacios, convertir espacios a guiones
+                var slug = s.replace(/[^a-z\s]/g, "").replace(/\s+/g, "-").replace(/^-+|-+$/g, "");
+                if (!slug) {
+                    slug = "user";
+                }
+                // sufijo corto con timestamp para evitar colisiones (6 dígitos)
+                var suf = (Date.now() % 1000000).toString().padStart(6, "0");
+                return slug + "-" + suf;
+            },
+
+            // Live validation: Nombre (solo letras y espacios). Ej: "Roberto Velazquez"
+            onUsernameLiveChange: function (oEvent) {
+                var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
+                var oInput = oEvent.getSource();
+                // Permite vacío mientras se escribe; si hay valor, debe ser solo letras/accentos y espacios
+                var reName = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/;
+                var bValid = sValue.length === 0 || reName.test(sValue.trim());
+                if (oInput && oInput.setValueState) {
+                    oInput.setValueState(bValid ? "None" : "Error");
+                    oInput.setValueStateText(bValid ? "" : "Sólo letras y espacios (ej: Roberto Velazquez)");
+                }
+                this.getView().getModel("formModel").setProperty("/USERNAME", sValue);
+            },
+
+            // Live validation: Email (ej: usuario@dominio.com)
+            onEmailLiveChange: function (oEvent) {
+                var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
+                var oInput = oEvent.getSource();
+                var re = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+                var bValid = sValue.length === 0 || re.test(sValue.trim());
+                if (oInput && oInput.setValueState) {
+                    oInput.setValueState(bValid ? "None" : "Error");
+                    oInput.setValueStateText(bValid ? "" : "Introduce un correo válido (ej: usuario@dominio.com)");
+                }
+                this.getView().getModel("formModel").setProperty("/EMAIL", sValue);
+            },
+
+            // Live validation: Teléfono (solo dígitos, 3-10 caracteres)
+           onPhoneLiveChange: function (oEvent) {
+                var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
+                var oInput = oEvent.getSource();
+                var re = /^\d{3,10}$/;
+                var bValid = sValue.length === 0 || re.test(sValue.trim());
+                if (oInput && oInput.setValueState) {
+                    oInput.setValueState(bValid ? "None" : "Error");
+                    oInput.setValueStateText(bValid ? "" : "Teléfono inválido. Solo 3-10 dígitos numéricos");
+                }
+                this.getView().getModel("formModel").setProperty("/PHONENUMBER", sValue);
+            },
+
+            // Live validation: Extensión (solo dígitos, 1-6)
+            onExtensionLiveChange: function (oEvent) {
+                var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
+                var oInput = oEvent.getSource();
+                var re = /^\d{1,6}$/;
+                var bValid = sValue.length === 0 || re.test(sValue.trim());
+                if (oInput && oInput.setValueState) {
+                    oInput.setValueState(bValid ? "None" : "Error");
+                    oInput.setValueStateText(bValid ? "" : "Extensión inválida. Solo 1-6 dígitos numéricos");
+                }
+                this.getView().getModel("formModel").setProperty("/EXTENSION", sValue);
+            },
+
+            // Validaciones finales antes de crear/actualizar
+            _validateUsername: function () {
+                var s = (this.getView().getModel("formModel").getProperty("/USERNAME") || "").toString().trim();
+                var re = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/;
+                var ok = s.length > 0 && re.test(s);
+                var oInput = this.byId && this.byId("usernameInput");
+                if (oInput) {
+                    oInput.setValueState(ok ? "None" : "Error");
+                    oInput.setValueStateText(ok ? "" : "Empleado obligatorio. Sólo letras y espacios");
+                }
+                if (!ok) MessageBox.error("Empleado inválido. Solo letras y espacios (ej: Roberto Velazquez).");
+                return ok;
+            },
+
+            _validateEmail: function () {
+                var s = (this.getView().getModel("formModel").getProperty("/EMAIL") || "").toString().trim();
+                var re = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+                var ok = s.length > 0 && re.test(s);
+                var oInput = this.byId && this.byId("emailInput");
+                if (oInput) {
+                    oInput.setValueState(ok ? "None" : "Error");
+                    oInput.setValueStateText(ok ? "" : "Correo obligatorio. Formato: usuario@dominio.com");
+                }
+                if (!ok) MessageBox.error("Correo inválido. Introduce un correo con formato usuario@dominio.com.");
+                return ok;
+            },
+            _validatePhoneAndExtension: function () {
+                var oForm = this.getView().getModel("formModel");
+                var sPhone = (oForm.getProperty("/PHONENUMBER") || "").toString().trim();
+                var sExt = (oForm.getProperty("/EXTENSION") || "").toString().trim();
+                var rePhone = /^\d{3,10}$/;
+                var reExt = /^\d{1,6}$/;
+                var okPhone = sPhone.length === 0 || rePhone.test(sPhone);
+                var okExt = sExt.length === 0 || reExt.test(sExt);
+                var oPhone = this.byId && this.byId("phoneInput");
+                var oExt = this.byId && this.byId("extensionInput");
+                if (oPhone) {
+                    oPhone.setValueState(okPhone ? "None" : "Error");
+                    oPhone.setValueStateText(okPhone ? "" : "Teléfono inválido. Solo 3-10 dígitos numéricos");
+                }
+                if (oExt) {
+                    oExt.setValueState(okExt ? "None" : "Error");
+                    oExt.setValueStateText(okExt ? "" : "Extensión inválida. Solo 1-6 dígitos numéricos");
+                }
+                if (!okPhone || !okExt) {
+                    var msg = !okPhone ? "Teléfono inválido. Debe tener entre 3 y 10 dígitos." : "Extensión inválida. Debe tener entre 1 y 6 dígitos.";
+                    MessageBox.error(msg + " Corrige antes de guardar.");
+                    return false;
+                }
+                return true;
+            },
+
             _createUser: function () {
-                const oNewUserData = this.getView().getModel("formModel").getData(); // <-- Usa 'formModel'
+                // Validaciones finales
+                if (!this._validateUsername()) { return; }
+                if (!this._validateEmail()) { return; }
+                if (!this._validatePhoneAndExtension()) { return; }
+                var oNewUserData = this.getView().getModel("formModel").getData(); // <-- Usa 'formModel'
 
-                if (
-                    !oNewUserData.USERID ||
-                    !oNewUserData.USERNAME ||
-                    !oNewUserData.EMAIL
-                ) {
-                    MessageBox.error("Por favor, completa todos los campos requeridos.");
-                    return;
+                // Asignar USERID automático si no existe (o si estamos en creación)
+                if (!oNewUserData.USERID) {
+                    oNewUserData.USERID = this._generateUserId(oNewUserData.USERNAME);
                 }
 
-                try {
-                    oNewUserData.COMPANYID = parseInt(oNewUserData.COMPANYID, 10);
-                    oNewUserData.CEDIID = parseInt(oNewUserData.CEDIID, 10);
-                    oNewUserData.EMPLOYEEID = parseInt(oNewUserData.EMPLOYEEID, 10);
-                } catch (e) {
-                    MessageBox.error("Por favor, introduce números válidos para IDs.");
-                    return;
-                }
+                // Comprobar unicidad en BD antes de crear (opcional)
+                var sUserName = (oNewUserData.USERNAME || "").toString().trim();
+                return this._checkUsernameExists(sUserName, oNewUserData.USERID).then(function (bExists) {
+                    if (bExists) {
+                        MessageBox.error("El nombre de usuario ya existe en la base de datos.");
+                        return;
+                    }
 
-                const oFinalPayload = { usuario: oNewUserData };
-                const sUrl =
-                    "http://localhost:3333/api/users/crud?ProcessType=postUsuario&DBServer=MongoDB&LoggedUser=AGUIZARE";
+                    // continuar con el flujo original de creación
+                    try {
+                        oNewUserData.COMPANYID = parseInt(oNewUserData.COMPANYID, 10);
+                        oNewUserData.CEDIID = parseInt(oNewUserData.CEDIID, 10);
+                        oNewUserData.EMPLOYEEID = parseInt(oNewUserData.EMPLOYEEID, 10);
+                    } catch (e) {
+                        MessageBox.error("Por favor, introduce números válidos para IDs.");
+                        return;
+                    }
 
-                fetch(sUrl, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify(oFinalPayload),
-                })
-                    .then((response) => {
-                        if (!response.ok) {
-                            return response.json().then((errorData) => {
-                                throw new Error(
-                                    errorData.message || "Error del servidor: " + response.status
-                                );
-                            });
-                        }
-                        return response.json();
+                    var oFinalPayload = { usuario: oNewUserData };
+                    var sUrl = "http://localhost:3333/api/users/crud?ProcessType=postUsuario&DBServer=MongoDB&LoggedUser=AGUIZARE";
+
+                    return fetch(sUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(oFinalPayload),
                     })
-                    .then((data) => {
-                        MessageToast.show("Usuario agregado correctamente.");
-
-                        this._loadUsersFromAPI();
-
-                        this.onCancelForm();
-                    })
-                    .catch((error) => {
-                        console.error("Error al guardar usuario:", error);
-                        MessageBox.error("No se pudo crear el usuario: " + error.message);
-                    })
-                    .finally(() => {});
+                        .then(function (response) {
+                            if (!response.ok) {
+                                return response.json().then(function (errorData) {
+                                    throw new Error(errorData.message || "Error del servidor: " + response.status);
+                                });
+                            }
+                            return response.json();
+                        })
+                        .then(function (data) {
+                            MessageToast.show("Usuario agregado correctamente.");
+                            this._loadUsersFromAPI();
+                            this.onCancelForm();
+                        }.bind(this))
+                        .catch(function (error) {
+                            console.error("Error al guardar usuario:", error);
+                            MessageBox.error("No se pudo crear el usuario: " + error.message);
+                        });
+                }.bind(this));
             },
 
             // Lógica de 'Actualizar' (NUEVA)
             _updateUser: function () {
+                // Validaciones finales
+                if (!this._validateUsername()) { return; }
+                if (!this._validateEmail()) { return; }
+                if (!this._validatePhoneAndExtension()) { return; }
                 const oUpdatedUserData = this.getView().getModel("formModel").getData();
-                delete oUpdatedUserData._id;
-                delete oUpdatedUserData.REGUSER;
-                delete oUpdatedUserData.MODUSER;
-                delete oUpdatedUserData.ACTIVED;
-                delete oUpdatedUserData.DELETED;
-                delete oUpdatedUserData.REGDATE;
-                delete oUpdatedUserData.REGTIME;
-                delete oUpdatedUserData.MODDATE;
-                delete oUpdatedUserData.MODTIME;
-                delete oUpdatedUserData.__v;
-
-                console.log(oUpdatedUserData);
-                const oFinalPayload = { usuario: oUpdatedUserData };
-
-                const sUrl =
-                    "http://localhost:3333/api/users/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=AGUIZARE";
-
-                fetch(sUrl, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(oFinalPayload),
-                })
-                    .then((response) => {
-                        if (!response.ok) {
-                            return response.json().then((err) => {
-                                throw new Error(err.message || "Error del servidor");
-                            });
-                        }
-                        return response.json();
-                    })
-                    .then((data) => {
-                        MessageToast.show("Usuario actualizado correctamente.");
-                        this._loadUsersFromAPI(); // Refrescar la tabla
-                        this.getView()
-                            .getModel("viewModel")
-                            .setProperty("/selectedUser", null); // Limpiar selección
-                        this.onCancelForm(); // Cerrar el diálogo
-                    })
-                    .catch((error) => {
-                        console.error("Error al actualizar usuario:", error);
-                        MessageBox.error(
-                            "No se pudo actualizar el usuario: " + error.message
-                        );
-                    });
-            },
+                 delete oUpdatedUserData._id;
+                 delete oUpdatedUserData.REGUSER;
+                 delete oUpdatedUserData.MODUSER;
+                 delete oUpdatedUserData.ACTIVED;
+                 delete oUpdatedUserData.DELETED;
+                 delete oUpdatedUserData.REGDATE;
+                 delete oUpdatedUserData.REGTIME;
+                 delete oUpdatedUserData.MODDATE;
+                 delete oUpdatedUserData.MODTIME;
+                 delete oUpdatedUserData.__v;
+ 
+                 console.log(oUpdatedUserData);
+                 const oFinalPayload = { usuario: oUpdatedUserData };
+ 
+                 const sUrl =
+                     "http://localhost:3333/api/users/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=AGUIZARE";
+ 
+                 fetch(sUrl, {
+                     method: "POST",
+                     headers: { "Content-Type": "application/json" },
+                     body: JSON.stringify(oFinalPayload),
+                 })
+                     .then((response) => {
+                         if (!response.ok) {
+                             return response.json().then((err) => {
+                                 throw new Error(err.message || "Error del servidor");
+                             });
+                         }
+                         return response.json();
+                     })
+                     .then((data) => {
+                         MessageToast.show("Usuario actualizado correctamente.");
+                         this._loadUsersFromAPI(); // Refrescar la tabla
+                         this.getView()
+                             .getModel("viewModel")
+                             .setProperty("/selectedUser", null); // Limpiar selección
+                         this.onCancelForm(); // Cerrar el diálogo
+                     })
+                     .catch((error) => {
+                         console.error("Error al actualizar usuario:", error);
+                         MessageBox.error(
+                             "No se pudo actualizar el usuario: " + error.message
+                         );
+                     });
+             },
 
             //Barra de busqueda
             onSearch: function (oEvent) {
@@ -473,6 +631,61 @@ sap.ui.define(
                         MessageBox.error("Error: " + error.message);
                     })
                     .finally(() => {});
+            },
+
+            _checkUsernameExists: function (sUsername, sExcludedUserId) {
+                if (!sUsername) {
+                    return Promise.resolve(false);
+                }
+
+                // Normaliza para comparación case-insensitive
+                var sTarget = sUsername.trim().toLowerCase();
+
+                // 1) Revisar primero el modelo local (ahorra llamada si ya tienes los datos)
+                var aLocalUsers =
+                    (this.getView().getModel("usersModel") &&
+                        this.getView().getModel("usersModel").getProperty("/users")) || [];
+                var bFoundLocal = aLocalUsers.some(function (u) {
+                    if (!u || !u.USERNAME) {
+                        return false;
+                    }
+                    var sameName = u.USERNAME.trim().toLowerCase() === sTarget;
+                    var isSameRecord = sExcludedUserId && u.USERID === sExcludedUserId;
+                    return sameName && !isSameRecord;
+                });
+                if (bFoundLocal) {
+                    return Promise.resolve(true);
+                }
+
+                // 2) Si prefieres consultar al backend para doble chequeo
+                var sUrl =
+                    "http://localhost:3333/api/users/crud?ProcessType=getAll&DBServer=MongoDB&LoggedUser=AGUIZARE";
+                return fetch(sUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ usuario: {} }),
+                })
+                    .then(function (response) {
+                        if (!response.ok) {
+                            throw new Error("HTTP " + response.status);
+                        }
+                        return response.json();
+                    })
+                    .then(function (data) {
+                        var aUsers = data?.value?.[0]?.data?.[0]?.dataRes || [];
+                        return aUsers.some(function (u) {
+                            if (!u || !u.USERNAME) {
+                                return false;
+                            }
+                            var sameName = u.USERNAME.trim().toLowerCase() === sTarget;
+                            var isSameRecord = sExcludedUserId && u.USERID === sExcludedUserId;
+                            return sameName && !isSameRecord;
+                        });
+                    })
+                    .catch(function (err) {
+                        console.error("_checkUsernameExists error:", err);
+                        return false; // no bloquear por fallo de red
+                    });
             },
         });
     }

@@ -11,26 +11,33 @@
       <f:SimpleForm editable="true" layout="ResponsiveGridLayout">
         <f:content>
           
-          <Label text="User ID" required="true" />
-          <Input 
-            value="{formModel>/USERID}" 
-            editable="{= !${viewModel>/isEditMode} }" 
-          />
+          <!-- UserID generado automáticamente; no solicitar al usuario -->
           
           <Label text="Nombre de Usuario" required="true" />
-          <Input value="{formModel>/USERNAME}" />
+          <Input id="usernameInput"
+                 value="{formModel>/USERNAME}"
+                 liveChange=".onUsernameLiveChange" />
+
+          <Label text="Alias" />
+          <Input id="aliasInput"
+                 value="{formModel>/ALIAS}" />
 
           <Label text="Correo Electrónico" required="true" />
-          <Input type="Email" value="{formModel>/EMAIL}" />
-          
-          <Label text="Alias" />
-          <Input value="{formModel>/ALIAS}" />
-          
+          <Input id="emailInput"
+                 type="Email"
+                 value="{formModel>/EMAIL}"
+                 liveChange=".onEmailLiveChange" />
+
           <Label text="Teléfono" />
-          <Input type="Tel" value="{formModel>/PHONENUMBER}" />
+          <Input id="phoneInput"
+                 type="Tel"
+                 value="{formModel>/PHONENUMBER}"
+                 liveChange=".onPhoneLiveChange" />
 
           <Label text="Extensión" />
-          <Input value="{formModel>/EXTENSION}" />
+          <Input id="extensionInput"
+                 value="{formModel>/EXTENSION}"
+                 liveChange=".onExtensionLiveChange" />
 
           <Label text="ID Compañía" required="true" />
           <Input type="Number" value="{formModel>/COMPANYID}" />
@@ -40,18 +47,6 @@
           
           <Label text="ID Empleado" required="true" />
           <Input type="Number" value="{formModel>/EMPLOYEEID}" />
-
-          <Label text="Fecha de Cumpleaños" />
-          <DatePicker value="{formModel>/BIRTHDATE}" displayFormat="yyyy-MM-dd" valueFormat="yyyy-MM-dd" />
-
-          <Label text="URL de Imagen de Perfil" />
-          <Input value="{formModel>/PROFILE_PIC_URL}" />
-
-          <Label text="Activo" />
-          <Switch state="{formModel>/ACTIVED}" />
-
-          <Label text="Borrado" />
-          <Switch state="{formModel>/DELETED}" />
 
         </f:content>
       </f:SimpleForm>
