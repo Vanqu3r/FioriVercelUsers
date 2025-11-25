@@ -177,13 +177,13 @@ sap.ui.define(
                 var sName = oNameInput ? (oNameInput.getValue() || "").trim() : "";
                 var sEmail = oEmailInput ? (oEmailInput.getValue() || "").trim() : "";
 
-                var bNameOk = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/.test(sName);
+                var bNameOk = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+){2,}$/.test(sName);
                 if (!bNameOk) {
                     if (oNameInput) {
                         oNameInput.setValueState("Error");
-                        oNameInput.setValueStateText("Sólo letras y espacios (ej: Roberto Velazquez)");
+                        oNameInput.setValueStateText("Sólo letras y espacios. Usa mínimo 3 nombres (ej: Roberto Rentería Pérez)");
                     }
-                    MessageBox.error("Empleado inválido. Corrige antes de guardar.");
+                    MessageBox.error("Empleado inválido. Captura al menos 3 nombres con letras y espacios (ej: Roberto Rentería Pérez).");
                     return;
                 }
 
@@ -222,12 +222,23 @@ sap.ui.define(
             onUsernameLiveChange: function (oEvent) {
                 var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
                 var oInput = oEvent.getSource();
-                // Permite vacío mientras se escribe; si hay valor, debe ser solo letras/accentos y espacios
-                var reName = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/;
-                var bValid = sValue.length === 0 || reName.test(sValue.trim());
+                var sTrimmed = sValue.trim();
+                var reAllowedChars = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç ]*$/;
+                var reThreeNames = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+){2,}$/;
+                var bValidChars = reAllowedChars.test(sValue);
+                var bEnoughNames = sTrimmed.length === 0 || reThreeNames.test(sTrimmed);
+                var bValid = bValidChars && bEnoughNames;
                 if (oInput && oInput.setValueState) {
-                    oInput.setValueState(bValid ? "None" : "Error");
-                    oInput.setValueStateText(bValid ? "" : "Sólo letras y espacios (ej: Roberto Velazquez)");
+                    if (!bValidChars) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Sólo letras con acentos y espacios");
+                    } else if (!bEnoughNames) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Introduce al menos 3 nombres separados por espacio (ej: Roberto Rentería Pérez)");
+                    } else {
+                        oInput.setValueState("None");
+                        oInput.setValueStateText("");
+                    }
                 }
                 this.getView().getModel("formModel").setProperty("/USERNAME", sValue);
             },
@@ -274,14 +285,14 @@ sap.ui.define(
             // Validaciones finales antes de crear/actualizar
             _validateUsername: function () {
                 var s = (this.getView().getModel("formModel").getProperty("/USERNAME") || "").toString().trim();
-                var re = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/;
-                var ok = s.length > 0 && re.test(s);
+                var re = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+){2,}$/;
+                var ok = re.test(s);
                 var oInput = this.byId && this.byId("usernameInput");
                 if (oInput) {
                     oInput.setValueState(ok ? "None" : "Error");
-                    oInput.setValueStateText(ok ? "" : "Empleado obligatorio. Sólo letras y espacios");
+                    oInput.setValueStateText(ok ? "" : "Empleado obligatorio. Usa mínimo 3 nombres con letras y espacios");
                 }
-                if (!ok) MessageBox.error("Empleado inválido. Solo letras y espacios (ej: Roberto Velazquez).");
+                if (!ok) MessageBox.error("Empleado inválido. Captura al menos 3 nombres con letras y espacios (ej: Roberto Rentería Pérez).");
                 return ok;
             },
 
