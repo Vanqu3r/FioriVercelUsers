@@ -10,9 +10,12 @@
     <content>
       <f:SimpleForm editable="true" layout="ResponsiveGridLayout">
         <f:content>
-          
-          <!-- UserID generado automáticamente; no solicitar al usuario -->
-          
+             <Label text="ID de Usuario" required="true" />
+             <Input id="userIdInput"
+               value="{formModel>/USERID}"
+               liveChange=".onUserIdLiveChange"
+               valueLiveUpdate="true" />
+
           <Label text="Nombre de Usuario" required="true" />
           <Input id="usernameInput"
                  value="{formModel>/USERNAME}"
