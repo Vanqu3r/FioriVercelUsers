@@ -58,15 +58,40 @@
             select=".onActiveToggle" />
 
           <Label text="ID Compañía" required="true" />
-          <Input type="Number" value="{formModel>/COMPANYID}" />
-          
-          <Label text="ID CEDI" required="true" />
-          <Input type="Number" value="{formModel>/CEDIID}" />
+          <ComboBox
+            id="companyCombo"
+            width="100%"
+            selectedKey="{formModel>/COMPANYID}"
+            showClearIcon="true"
+            forceSelection="true"
+            change=".onCompanyComboChange"
+            required="true"
+            placeholder="Selecciona una sociedad"
+            items="{catalogModel>/sociedades}"
+          >
+            <core:Item key="{catalogModel>key}" text="{catalogModel>text}" />
+          </ComboBox>
 
-          <Label text="Fecha de Cumpleaños" />
+          <Label text="ID CEDI" required="{catalogModel>/hasCedis}" />
+          <ComboBox
+            id="cediCombo"
+            width="100%"
+            selectedKey="{formModel>/CEDIID}"
+            showClearIcon="true"
+            forceSelection="true"
+            change=".onCediComboChange"
+            required="{catalogModel>/hasCedis}"
+            enabled="{catalogModel>/hasCedis}"
+            placeholder="{= ${catalogModel>/hasCedis} ? 'Selecciona un CEDI' : 'Sin CEDIs disponibles'}"
+            items="{catalogModel>/cedis}"
+          >
+            <core:Item key="{catalogModel>key}" text="{catalogModel>text}" />
+          </ComboBox>
+
+          <Label text="Fecha de cumpleaños" />
           <DatePicker value="{formModel>/BIRTHDATE}" displayFormat="yyyy-MM-dd" valueFormat="yyyy-MM-dd" />
 
-          <Label text="URL de Imagen de Perfil" />
+          <Label text="URL de imagen de perfil" />
           <Input value="{formModel>/PROFILE_PIC_URL}" />
 
           <Label text="Activo" />
