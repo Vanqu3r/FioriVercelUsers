@@ -22,6 +22,7 @@ sap.ui.define(
                     USERID: "",
                     ORIGINAL_USERID: "",
                     USERNAME: "",
+                    BIRTHDATE: "",
                     COMPANYID: 1000,
                     CEDIID: 2001,
                     EMPLOYEEID: null,
@@ -157,6 +158,8 @@ sap.ui.define(
                 oFormModel.setProperty("/ORIGINAL_USERID", sOriginalRaw);
                 var sSanitizedId = this._sanitizeUserId(sOriginalRaw);
                 oFormModel.setProperty("/USERID", sSanitizedId);
+                var sBirthdate = this._formatDateForInput(oFormModel.getProperty("/BIRTHDATE"));
+                oFormModel.setProperty("/BIRTHDATE", sBirthdate);
 
                 if (!this._pUserFormDialog) { //sino existe el dialogo para agregar a un nuevo usuario, en este caso editar, lo carga
                     this._pUserFormDialog = Fragment.load({
@@ -208,6 +211,35 @@ sap.ui.define(
                 };
                 var initials = [getInitial(aParts[0]), getInitial(aParts[1]), getInitial(aParts[2])];
                 return initials.join("");
+            },
+
+            _formatDateForInput: function (sDate) {
+                if (!sDate) {
+                    return "";
+                }
+                var oDate = new Date(sDate);
+                if (isNaN(oDate.getTime())) {
+                    return "";
+                }
+                return oDate.toISOString().slice(0, 10);
+            },
+
+            _normalizeBirthdate: function (sDate) {
+                if (!sDate) {
+                    return "";
+                }
+                if (typeof sDate === "string" && sDate.length >= 10) {
+                    var clean = sDate.slice(0, 10);
+                    var oCheck = new Date(clean);
+                    if (!isNaN(oCheck.getTime())) {
+                        return clean;
+                    }
+                }
+                var oDate = new Date(sDate);
+                if (isNaN(oDate.getTime())) {
+                    return "";
+                }
+                return oDate.toISOString().slice(0, 10);
             },
 
             _parseErrorMessage: function (oPayload, sFallback) {
@@ -381,6 +413,28 @@ sap.ui.define(
                 }
             },
 
+            onBirthdateChange: function (oEvent) {
+                var oInput = oEvent.getSource();
+                var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
+                var bValid = oEvent && oEvent.getParameter("valid");
+                var sNormalized = this._normalizeBirthdate(sValue);
+                var oFormModel = this.getView().getModel("formModel");
+                oFormModel.setProperty("/BIRTHDATE", sNormalized);
+
+                if (oInput && oInput.setValueState) {
+                    if (!sNormalized && sValue) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Introduce una fecha válida (formato yyyy-MM-dd)");
+                    } else if (bValid === false) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Introduce una fecha válida (formato yyyy-MM-dd)");
+                    } else {
+                        oInput.setValueState("None");
+                        oInput.setValueStateText("");
+                    }
+                }
+            },
+
             // Live validation: Email (ej: usuario@dominio.com)
             onEmailLiveChange: function (oEvent) {
                 var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
@@ -528,6 +582,12 @@ sap.ui.define(
                 oNewUserData.USERID = this._sanitizeUserId(oNewUserData.USERID);
                 delete oNewUserData.ORIGINAL_USERID;
                 delete oNewUserData._id;
+                var sBirthCreate = this._normalizeBirthdate(oNewUserData.BIRTHDATE);
+                if (sBirthCreate) {
+                    oNewUserData.BIRTHDATE = sBirthCreate;
+                } else {
+                    delete oNewUserData.BIRTHDATE;
+                }
 
                 // Comprobar unicidad en BD antes de crear (opcional)
                 var sUserName = (oNewUserData.USERNAME || "").toString().trim();
@@ -579,20 +639,27 @@ sap.ui.define(
             // Lógica de 'Actualizar' (NUEVA)
             _updateUser: function () {
                 const oUpdatedUserData = JSON.parse(JSON.stringify(this.getView().getModel("formModel").getData()));
-                 oUpdatedUserData.USERID = this._sanitizeUserId(oUpdatedUserData.USERID);
-                 oUpdatedUserData.ORIGINAL_USERID = (oUpdatedUserData.ORIGINAL_USERID || "").toString().trim();
-                 delete oUpdatedUserData._id;
-                 delete oUpdatedUserData.REGUSER;
-                 delete oUpdatedUserData.MODUSER;
-                 delete oUpdatedUserData.ACTIVED;
-                 delete oUpdatedUserData.DELETED;
-                 delete oUpdatedUserData.REGDATE;
-                 delete oUpdatedUserData.REGTIME;
-                 delete oUpdatedUserData.MODDATE;
-                 delete oUpdatedUserData.MODTIME;
-                 delete oUpdatedUserData.__v;
- 
-                 console.log(oUpdatedUserData);
+                oUpdatedUserData.USERID = this._sanitizeUserId(oUpdatedUserData.USERID);
+                oUpdatedUserData.ORIGINAL_USERID = (oUpdatedUserData.ORIGINAL_USERID || "").toString().trim();
+                const sBirthUpdate = this._normalizeBirthdate(oUpdatedUserData.BIRTHDATE);
+                if (sBirthUpdate) {
+                    oUpdatedUserData.BIRTHDATE = sBirthUpdate;
+                } else {
+                    delete oUpdatedUserData.BIRTHDATE;
+                }
+
+                delete oUpdatedUserData._id;
+                delete oUpdatedUserData.REGUSER;
+                delete oUpdatedUserData.MODUSER;
+                delete oUpdatedUserData.ACTIVED;
+                delete oUpdatedUserData.DELETED;
+                delete oUpdatedUserData.REGDATE;
+                delete oUpdatedUserData.REGTIME;
+                delete oUpdatedUserData.MODDATE;
+                delete oUpdatedUserData.MODTIME;
+                delete oUpdatedUserData.__v;
+
+                console.log(oUpdatedUserData);
                  const oFinalPayload = { usuario: oUpdatedUserData };
  
                  const sUrl =
