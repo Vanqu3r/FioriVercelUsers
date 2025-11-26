@@ -22,20 +22,16 @@ sap.ui.define(
 
         // Aquí empieza nuestro controlador
         return BaseController.extend("com.my.users.controller.Application", {
-<<<<<<< HEAD
-
             // Privilegios se cargan dinámicamente desde catálogos
-=======
-            // Privilegios ahora se cargan desde la API, no estáticos
->>>>>>> a6988c3 (Privilegios desde api etiquetas)
 
             // Esta variable va a guardar el popup (diálogo) de las Vistas.
             // Empieza en 'null' para que la carguemos solo cuando la necesitemos.
             _oViewDialog: null,
 
             // Esta es la API para asignar/desasignar cosas (la de 'application/crud')
-            _sBaseUrl: "http://localhost:3333/api",
 
+            //  _sBaseUrl: "http://localhost:3333/api",
+            _sBaseUrl: "https://gadev-usuarios.onrender.com/api",
             // Estos son los parámetros que siempre le pasamos a las APIs
             _getApiParams: function () {
                 // Lee el tipo de base de datos del modelo de la aplicación.
@@ -95,7 +91,7 @@ sap.ui.define(
                         processQuery: "", // Para guardar el texto de búsqueda de procesos
                     },
                     // Propiedad para resaltar dinámicamente
-                    highlightState: "None",
+                    highlightState: "None", // Global para mensajes (opcional)
                 });
 
                 // Aquí conectamos nuestro "cerebro" (oViewModel) a la vista.
@@ -204,7 +200,7 @@ sap.ui.define(
                         // ...y le agregamos la 'isAssigned' (true o false)
                         isAssigned: aAssignedViewIds.has(oMasterView.VIEWSID),
                         _busy: false, // para el spinner de cada fila
-                        _highlightState: "None",
+                        _highlightState: "None", // <-- AÑADIDO: Estado de Resaltado
                     }));
 
                     // Ponemos la lista final en el modelo (la tabla 1 se actualiza)
@@ -296,7 +292,9 @@ sap.ui.define(
                 // Limpiamos las tablas de abajo
                 this._clearProcessAndPrivilegeSelection();
 
-
+                // ----------------------------------------------------
+                // Lógica para la NUEVA selección
+                // ----------------------------------------------------
                 if (!oContext) {
                     // Si no hay contexto (deselección manual), terminamos aquí.
                     oModel.setProperty("/selectedView", null);
@@ -322,7 +320,7 @@ sap.ui.define(
                     return;
                 }
 
-
+                // ELIMINADO: Ya no se aplica Resaltado NARANJA (Warning) por solo seleccionar.
 
                 // --- Lógica para llenar la tabla de Procesos ---
 
@@ -375,7 +373,9 @@ sap.ui.define(
                 oModel.setProperty("/selectedPrivilege", null);
                 this.byId("privilegesTable").clearSelection();
 
-
+                // ----------------------------------------------------
+                // Lógica para la NUEVA selección
+                // ----------------------------------------------------
                 if (!oContext) {
                     oModel.setProperty("/selectedProcess", null);
                     return;
@@ -395,15 +395,13 @@ sap.ui.define(
                     oModel.setProperty("/selectedProcess", null);
                     return;
                 }
+
+                // ELIMINADO: Ya no se aplica Resaltado NARANJA (Warning) por solo seleccionar.
+
                 // --- Lógica para llenar la tabla de Privilegios ---
 
-<<<<<<< HEAD
                 // 1. Traemos la lista de privilegios desde el modelo cargado por la API
                 const aMasterPrivileges = oModel.getProperty("/masterPrivileges") || [];
-=======
-                // 1. Traemos la lista de privilegios del modelo
-                const aMasterPrivileges = oModel.getProperty("/masterPrivileges");
->>>>>>> a6988c3 (Privilegios desde api etiquetas)
 
                 // 2. Traemos los privilegios que SÍ están asignados a este proceso
                 const oPrivilegesMap = oModel.getProperty("/privilegesMap");
@@ -992,15 +990,16 @@ sap.ui.define(
                         (view.PROCESS || []).forEach((proc) => {
                             aProcesses.push({
                                 PROCESSID: proc.PROCESSID,
-                                Descripcion: proc.PROCESSID,
+                                Descripcion: proc.PROCESSID, // La API no trae descripción, usamos el ID
                             });
 
-
+                            // --- Esta es la parte que corregimos ---
                             const aPrivileges = [];
-
+                            // Recorremos los privilegios de este proceso
+                            // (El backend lo tiene como PRIVILEGE, no PRIVILEGES)
                             (proc.PRIVILEGE || []).forEach((priv) => {
                                 aPrivileges.push({
-
+                                    // Guardamos con 'PRIVILEGEID' para que coincida con la lógica
                                     PRIVILEGIEID: priv.PRIVILEGEID,
                                     Descripcion: priv.PRIVILEGEID,
                                 });
@@ -1031,7 +1030,7 @@ sap.ui.define(
                 const sApiRoute =
                     "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdVistas";
 
-      
+                // Esta API usa POST para traer datos (raro, pero así es)
                 const res = await fetch(sApiRoute, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -1271,7 +1270,7 @@ sap.ui.define(
                             sViewId,
                             oProcess.PROCESSID
                         );
-                        MessageBox.success(`Proceso "${oProcess.Descripcion}" asignado.`);
+                        MessageBox.success(`Proceso "${oProcess.PROCESSID}" asignado.`);
 
                         // Actualizamos nuestro mapa local (para no tener que recargar todo)
                         const oProcessesMap = oModel.getProperty("/processesMap");
@@ -1294,7 +1293,7 @@ sap.ui.define(
                             oProcess.PROCESSID
                         );
                         MessageBox.warning(
-                            `Proceso "${oProcess.Descripcion}" desasignado.`
+                            `Proceso "${oProcess.PROCESSID}" desasignado.`
                         );
 
                         // Actualizamos nuestro mapa local (quitando el proceso)
@@ -1418,7 +1417,7 @@ sap.ui.define(
                 const oModel = this.getView().getModel("viewModel");
                 const bSelected = oEvent.getParameter("selected");
                 const oContext = oEvent.getSource().getBindingContext("viewModel");
-                const oPrivilege = oContext.getObject(); // (GET, POST, etc.)
+                const oPrivilege = oContext.getObject(); 
 
                 // Necesitamos los 3 IDs
                 const sAppId = oModel.getProperty("/selectedAppId");
@@ -1443,7 +1442,7 @@ sap.ui.define(
                             oPrivilege.PRIVILEGIEID
                         );
                         MessageBox.success(
-                            `Privilegio "${oPrivilege.Descripcion}" asignado.`
+                            `Privilegio "${oPrivilege.PRIVILEGIEID}" asignado.`
                         );
 
                         // Actualizamos el mapa local
@@ -1466,7 +1465,7 @@ sap.ui.define(
                             oPrivilege.PRIVILEGIEID
                         );
                         MessageBox.warning(
-                            `Privilegio "${oPrivilege.Descripcion}" desasignado.`
+                            `Privilegio "${oPrivilege.PRIVILEGIEID}" desasignado.`
                         );
 
                         // Actualizamos el mapa local
