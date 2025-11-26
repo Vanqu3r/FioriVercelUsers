@@ -52,6 +52,11 @@
                  value="{formModel>/EXTENSION}"
                  liveChange=".onExtensionLiveChange" />
 
+          <Label text="Usuario activo" />
+          <CheckBox id="activeCheckbox"
+            selected="{formModel>/DETAIL_ROW/ACTIVED}"
+            select=".onActiveToggle" />
+
           <Label text="ID Compañía" required="true" />
           <Input type="Number" value="{formModel>/COMPANYID}" />
           

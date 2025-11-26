@@ -30,6 +30,13 @@ sap.ui.define(
                     ALIAS: "",
                     PHONENUMBER: "",
                     EXTENSION: "",
+                    ACTIVED: true,
+                    DELETED: false,
+                    DETAIL_ROW: {
+                        ACTIVED: true,
+                        DELETED: false,
+                        DETAIL_ROW_REG: []
+                    },
                 };
             },
             // Método de inicialización del controlador
@@ -121,6 +128,9 @@ sap.ui.define(
                 var oBlankUser = this._getBlankUser();
                 oBlankUser.USERID = this._generateUserId("");
                 oBlankUser.ORIGINAL_USERID = "";
+                this._ensureDetailRowStructure(oBlankUser);
+                oBlankUser.ACTIVED = oBlankUser.DETAIL_ROW.ACTIVED;
+                oBlankUser.DELETED = oBlankUser.DETAIL_ROW.DELETED;
                 oFormModel.setData(oBlankUser); // Resetea el modelo del formulario a valores en blanco
 
                 if (!this._pUserFormDialog) { // Si el diálogo no está cargado, lo carga
@@ -160,6 +170,12 @@ sap.ui.define(
                 oFormModel.setProperty("/USERID", sSanitizedId);
                 var sBirthdate = this._formatDateForInput(oFormModel.getProperty("/BIRTHDATE"));
                 oFormModel.setProperty("/BIRTHDATE", sBirthdate);
+                var oDetail = this._ensureDetailRowStructure(oFormModel.getData());
+                oFormModel.setProperty("/DETAIL_ROW/ACTIVED", oDetail.ACTIVED);
+                oFormModel.setProperty("/DETAIL_ROW/DELETED", oDetail.DELETED);
+                oFormModel.setProperty("/DETAIL_ROW/DETAIL_ROW_REG", oDetail.DETAIL_ROW_REG);
+                oFormModel.setProperty("/ACTIVED", oDetail.ACTIVED);
+                oFormModel.setProperty("/DELETED", oDetail.DELETED);
 
                 if (!this._pUserFormDialog) { //sino existe el dialogo para agregar a un nuevo usuario, en este caso editar, lo carga
                     this._pUserFormDialog = Fragment.load({
@@ -240,6 +256,25 @@ sap.ui.define(
                     return "";
                 }
                 return oDate.toISOString().slice(0, 10);
+            },
+
+            _ensureDetailRowStructure: function (oUserData) {
+                var oTarget = oUserData || {};
+                var oDetail = oTarget.DETAIL_ROW;
+                if (!oDetail || typeof oDetail !== "object") {
+                    oDetail = {};
+                }
+                var bActive = typeof oDetail.ACTIVED === "boolean" ? oDetail.ACTIVED : true;
+                var aReg = Array.isArray(oDetail.DETAIL_ROW_REG) ? oDetail.DETAIL_ROW_REG : [];
+                var oNormalized = {
+                    ACTIVED: !!bActive,
+                    DELETED: !bActive,
+                    DETAIL_ROW_REG: aReg
+                };
+                oTarget.DETAIL_ROW = oNormalized;
+                oTarget.ACTIVED = oNormalized.ACTIVED;
+                oTarget.DELETED = oNormalized.DELETED;
+                return oNormalized;
             },
 
             _parseErrorMessage: function (oPayload, sFallback) {
@@ -435,6 +470,20 @@ sap.ui.define(
                 }
             },
 
+            onActiveToggle: function (oEvent) {
+                var bSelected = !!(oEvent && oEvent.getParameter && oEvent.getParameter("selected"));
+                var oFormModel = this.getView().getModel("formModel");
+                var oData = oFormModel.getData();
+                var oDetail = this._ensureDetailRowStructure(oData);
+                oDetail.ACTIVED = bSelected;
+                oDetail.DELETED = !bSelected;
+                oFormModel.setProperty("/DETAIL_ROW/ACTIVED", oDetail.ACTIVED);
+                oFormModel.setProperty("/DETAIL_ROW/DELETED", oDetail.DELETED);
+                oFormModel.setProperty("/DETAIL_ROW/DETAIL_ROW_REG", oDetail.DETAIL_ROW_REG);
+                oFormModel.setProperty("/ACTIVED", oDetail.ACTIVED);
+                oFormModel.setProperty("/DELETED", oDetail.DELETED);
+            },
+
             // Live validation: Email (ej: usuario@dominio.com)
             onEmailLiveChange: function (oEvent) {
                 var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
@@ -588,6 +637,11 @@ sap.ui.define(
                 } else {
                     delete oNewUserData.BIRTHDATE;
                 }
+                var oDetailCreate = this._ensureDetailRowStructure(oNewUserData);
+                oDetailCreate.DELETED = !oDetailCreate.ACTIVED;
+                oNewUserData.ACTIVED = oDetailCreate.ACTIVED;
+                oNewUserData.DELETED = oDetailCreate.DELETED;
+                oNewUserData.DETAIL_ROW = oDetailCreate;
 
                 // Comprobar unicidad en BD antes de crear (opcional)
                 var sUserName = (oNewUserData.USERNAME || "").toString().trim();
@@ -647,12 +701,15 @@ sap.ui.define(
                 } else {
                     delete oUpdatedUserData.BIRTHDATE;
                 }
+                var oDetailUpdate = this._ensureDetailRowStructure(oUpdatedUserData);
+                oDetailUpdate.DELETED = !oDetailUpdate.ACTIVED;
+                oUpdatedUserData.ACTIVED = oDetailUpdate.ACTIVED;
+                oUpdatedUserData.DELETED = oDetailUpdate.DELETED;
+                oUpdatedUserData.DETAIL_ROW = oDetailUpdate;
 
                 delete oUpdatedUserData._id;
                 delete oUpdatedUserData.REGUSER;
                 delete oUpdatedUserData.MODUSER;
-                delete oUpdatedUserData.ACTIVED;
-                delete oUpdatedUserData.DELETED;
                 delete oUpdatedUserData.REGDATE;
                 delete oUpdatedUserData.REGTIME;
                 delete oUpdatedUserData.MODDATE;
