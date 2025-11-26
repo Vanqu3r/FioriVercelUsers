@@ -18,8 +18,11 @@ sap.ui.define(
             // más adelante se usa para resetear el formulario
             _getBlankUser: function () { // _GETBLANKUSER es un método privado que devuelve los valores por defecto de un nuevo usuario
                 return {
+                    _id: null,
                     USERID: "",
+                    ORIGINAL_USERID: "",
                     USERNAME: "",
+                    BIRTHDATE: "",
                     COMPANYID: 1000,
                     CEDIID: 2001,
                     EMPLOYEEID: null,
@@ -27,6 +30,13 @@ sap.ui.define(
                     ALIAS: "",
                     PHONENUMBER: "",
                     EXTENSION: "",
+                    ACTIVED: true,
+                    DELETED: false,
+                    DETAIL_ROW: {
+                        ACTIVED: true,
+                        DELETED: false,
+                        DETAIL_ROW_REG: []
+                    },
                 };
             },
             // Método de inicialización del controlador
@@ -114,7 +124,14 @@ sap.ui.define(
 
                 this.getView().getModel("viewModel").setProperty("/isEditMode", false); // La propiedad de edición es falsa al agregar un nuevo usuario
 
-                this.getView().getModel("formModel").setData(this._getBlankUser()); // Resetea el modelo del formulario a valores en blanco
+                var oFormModel = this.getView().getModel("formModel");
+                var oBlankUser = this._getBlankUser();
+                oBlankUser.USERID = this._generateUserId("");
+                oBlankUser.ORIGINAL_USERID = "";
+                this._ensureDetailRowStructure(oBlankUser);
+                oBlankUser.ACTIVED = oBlankUser.DETAIL_ROW.ACTIVED;
+                oBlankUser.DELETED = oBlankUser.DETAIL_ROW.DELETED;
+                oFormModel.setData(oBlankUser); // Resetea el modelo del formulario a valores en blanco
 
                 if (!this._pUserFormDialog) { // Si el diálogo no está cargado, lo carga
                     this._pUserFormDialog = Fragment.load({
@@ -146,6 +163,20 @@ sap.ui.define(
                     .getModel("formModel")
                     .setData(JSON.parse(JSON.stringify(oSelectedUser)));
 
+                var oFormModel = this.getView().getModel("formModel");
+                var sOriginalRaw = (oFormModel.getProperty("/USERID") || "").toString().trim();
+                oFormModel.setProperty("/ORIGINAL_USERID", sOriginalRaw);
+                var sSanitizedId = this._sanitizeUserId(sOriginalRaw);
+                oFormModel.setProperty("/USERID", sSanitizedId);
+                var sBirthdate = this._formatDateForInput(oFormModel.getProperty("/BIRTHDATE"));
+                oFormModel.setProperty("/BIRTHDATE", sBirthdate);
+                var oDetail = this._ensureDetailRowStructure(oFormModel.getData());
+                oFormModel.setProperty("/DETAIL_ROW/ACTIVED", oDetail.ACTIVED);
+                oFormModel.setProperty("/DETAIL_ROW/DELETED", oDetail.DELETED);
+                oFormModel.setProperty("/DETAIL_ROW/DETAIL_ROW_REG", oDetail.DETAIL_ROW_REG);
+                oFormModel.setProperty("/ACTIVED", oDetail.ACTIVED);
+                oFormModel.setProperty("/DELETED", oDetail.DELETED);
+
                 if (!this._pUserFormDialog) { //sino existe el dialogo para agregar a un nuevo usuario, en este caso editar, lo carga
                     this._pUserFormDialog = Fragment.load({
                         id: oView.getId(),
@@ -171,31 +202,10 @@ sap.ui.define(
             },
 
             onSaveUser: function () {
-                var oNameInput = this.byId("usernameInput");
-                var oEmailInput = this.byId("emailInput");
-
-                var sName = oNameInput ? (oNameInput.getValue() || "").trim() : "";
-                var sEmail = oEmailInput ? (oEmailInput.getValue() || "").trim() : "";
-
-                var bNameOk = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/.test(sName);
-                if (!bNameOk) {
-                    if (oNameInput) {
-                        oNameInput.setValueState("Error");
-                        oNameInput.setValueStateText("Sólo letras y espacios (ej: Roberto Velazquez)");
-                    }
-                    MessageBox.error("Empleado inválido. Corrige antes de guardar.");
-                    return;
-                }
-
-                var bEmailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(sEmail);
-                if (!bEmailOk) {
-                    if (oEmailInput) {
-                        oEmailInput.setValueState("Error");
-                        oEmailInput.setValueStateText("Introduce un correo válido (ej: usuario@dominio.com)");
-                    }
-                    MessageBox.error("Correo inválido. Corrige antes de guardar.");
-                    return;
-                }
+                if (!this._validateUsername()) { return; }
+                if (!this._validateUserId()) { return; }
+                if (!this._validateEmail()) { return; }
+                if (!this._validatePhoneAndExtension()) { return; }
 
                 var bIsEditMode = this.getView().getModel("viewModel").getProperty("/isEditMode");
                 if (bIsEditMode) {
@@ -205,31 +215,273 @@ sap.ui.define(
                 }
             },
 
-            // Genera un USERID legible y único: slug del nombre + sufijo con timestamp
-            _generateUserId: function (sUsername) {
-                var s = (sUsername || "").toString().trim().toLowerCase();
-                // mantener sólo letras y espacios, convertir espacios a guiones
-                var slug = s.replace(/[^a-z\s]/g, "").replace(/\s+/g, "-").replace(/^-+|-+$/g, "");
-                if (!slug) {
-                    slug = "user";
+            _getInitialsFromName: function (sUsername) {
+                var s = (sUsername || "").toString().trim();
+                var aParts = s.split(/\s+/).filter(Boolean);
+                var getInitial = function (part) {
+                    if (!part) {
+                        return "X";
+                    }
+                    var ch = part.charAt(0);
+                    return ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase() || "X";
+                };
+                var initials = [getInitial(aParts[0]), getInitial(aParts[1]), getInitial(aParts[2])];
+                return initials.join("");
+            },
+
+            _formatDateForInput: function (sDate) {
+                if (!sDate) {
+                    return "";
                 }
-                // sufijo corto con timestamp para evitar colisiones (6 dígitos)
-                var suf = (Date.now() % 1000000).toString().padStart(6, "0");
-                return slug + "-" + suf;
+                var oDate = new Date(sDate);
+                if (isNaN(oDate.getTime())) {
+                    return "";
+                }
+                return oDate.toISOString().slice(0, 10);
+            },
+
+            _normalizeBirthdate: function (sDate) {
+                if (!sDate) {
+                    return "";
+                }
+                if (typeof sDate === "string" && sDate.length >= 10) {
+                    var clean = sDate.slice(0, 10);
+                    var oCheck = new Date(clean);
+                    if (!isNaN(oCheck.getTime())) {
+                        return clean;
+                    }
+                }
+                var oDate = new Date(sDate);
+                if (isNaN(oDate.getTime())) {
+                    return "";
+                }
+                return oDate.toISOString().slice(0, 10);
+            },
+
+            _ensureDetailRowStructure: function (oUserData) {
+                var oTarget = oUserData || {};
+                var oDetail = oTarget.DETAIL_ROW;
+                if (!oDetail || typeof oDetail !== "object") {
+                    oDetail = {};
+                }
+                var bActive = typeof oDetail.ACTIVED === "boolean" ? oDetail.ACTIVED : true;
+                var aReg = Array.isArray(oDetail.DETAIL_ROW_REG) ? oDetail.DETAIL_ROW_REG : [];
+                var oNormalized = {
+                    ACTIVED: !!bActive,
+                    DELETED: !bActive,
+                    DETAIL_ROW_REG: aReg
+                };
+                oTarget.DETAIL_ROW = oNormalized;
+                oTarget.ACTIVED = oNormalized.ACTIVED;
+                oTarget.DELETED = oNormalized.DELETED;
+                return oNormalized;
+            },
+
+            _parseErrorMessage: function (oPayload, sFallback) {
+                if (oPayload) {
+                    if (typeof oPayload === "string") {
+                        return oPayload;
+                    }
+                    if (oPayload.messageUSR) {
+                        return oPayload.messageUSR;
+                    }
+                    if (oPayload.message) {
+                        return oPayload.message;
+                    }
+                        if (Array.isArray(oPayload.data) && oPayload.data.length > 0) {
+                            for (var i = 0; i < oPayload.data.length; i++) {
+                                var entry = oPayload.data[i];
+                                if (!entry) {
+                                    continue;
+                                }
+                                if (entry.messageUSR) {
+                                    return entry.messageUSR;
+                                }
+                                if (entry.message) {
+                                    return entry.message;
+                                }
+                                if (entry.messageDEV) {
+                                    return entry.messageDEV;
+                                }
+                            }
+                        }
+                        if (oPayload.data && !Array.isArray(oPayload.data) && typeof oPayload.data === "object") {
+                            if (oPayload.data.messageUSR) {
+                                return oPayload.data.messageUSR;
+                            }
+                            if (oPayload.data.message) {
+                                return oPayload.data.message;
+                            }
+                            if (oPayload.data.messageDEV) {
+                                return oPayload.data.messageDEV;
+                            }
+                        }
+                    if (Array.isArray(oPayload.messages) && oPayload.messages.length > 0) {
+                        var firstMsg = oPayload.messages[0];
+                        if (firstMsg.messageUSR) {
+                            return firstMsg.messageUSR;
+                        }
+                        if (firstMsg.message) {
+                            return firstMsg.message;
+                        }
+                            if (firstMsg.messageDEV) {
+                                return firstMsg.messageDEV;
+                            }
+                    }
+                    if (oPayload.messageDEV) {
+                        return oPayload.messageDEV;
+                    }
+                    if (oPayload.error && oPayload.error.message) {
+                        return oPayload.error.message;
+                    }
+                }
+                return sFallback || "Error del servidor.";
+            },
+
+            _sanitizeUserId: function (sCandidate) {
+                var sUpper = (sCandidate || "").toString().toUpperCase();
+                var result = "";
+                var lettersCount = 0;
+                var digitsCount = 0;
+
+                for (var i = 0; i < sUpper.length; i++) {
+                    var ch = sUpper.charAt(i);
+                    var baseChar = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                    var letterCandidate = baseChar.charAt(0);
+
+                    if (lettersCount < 3 && /[A-Z]/.test(letterCandidate)) {
+                        result += letterCandidate;
+                        lettersCount++;
+                    } else if (lettersCount >= 3 && digitsCount < 7 && /[0-9]/.test(ch)) {
+                        result += ch;
+                        digitsCount++;
+                    }
+
+                    if (lettersCount === 3 && digitsCount === 7) {
+                        break;
+                    }
+                }
+
+                return result;
+            },
+
+            // Genera un USERID de 10 caracteres: iniciales nombre/apellidos + 7 dígitos aleatorios
+            _generateUserId: function (sUsername) {
+                var initials = this._getInitialsFromName(sUsername);
+
+                var sChars = "0123456789";
+                var sRandom = "";
+                for (var i = 0; i < 7; i++) {
+                    var idx = Math.floor(Math.random() * sChars.length);
+                    sRandom += sChars.charAt(idx);
+                }
+
+                return initials + sRandom;
             },
 
             // Live validation: Nombre (solo letras y espacios). Ej: "Roberto Velazquez"
             onUsernameLiveChange: function (oEvent) {
                 var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
                 var oInput = oEvent.getSource();
-                // Permite vacío mientras se escribe; si hay valor, debe ser solo letras/accentos y espacios
-                var reName = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/;
-                var bValid = sValue.length === 0 || reName.test(sValue.trim());
+                var sTrimmed = sValue.trim();
+                var reAllowedChars = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç ]*$/;
+                var reThreeNames = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+){2,}$/;
+                var bValidChars = reAllowedChars.test(sValue);
+                var bEnoughNames = sTrimmed.length === 0 || reThreeNames.test(sTrimmed);
+                var bValid = bValidChars && bEnoughNames;
                 if (oInput && oInput.setValueState) {
-                    oInput.setValueState(bValid ? "None" : "Error");
-                    oInput.setValueStateText(bValid ? "" : "Sólo letras y espacios (ej: Roberto Velazquez)");
+                    if (!bValidChars) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Sólo letras con acentos y espacios");
+                    } else if (!bEnoughNames) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Introduce al menos 3 nombres separados por espacio (ej: Roberto Rentería Pérez)");
+                    } else {
+                        oInput.setValueState("None");
+                        oInput.setValueStateText("");
+                    }
                 }
-                this.getView().getModel("formModel").setProperty("/USERNAME", sValue);
+                var oFormModel = this.getView().getModel("formModel");
+                oFormModel.setProperty("/USERNAME", sValue);
+
+                var bIsEditMode = this.getView().getModel("viewModel").getProperty("/isEditMode");
+                if (bValid && !bIsEditMode) {
+                    var sAutoId = this._generateUserId(sTrimmed);
+                    oFormModel.setProperty("/USERID", sAutoId);
+                    oFormModel.setProperty("/ORIGINAL_USERID", "");
+                    var oUserIdInput = this.byId && this.byId("userIdInput");
+                    if (oUserIdInput) {
+                        oUserIdInput.setValue(sAutoId);
+                        oUserIdInput.setValueState("None");
+                        oUserIdInput.setValueStateText("");
+                    }
+                }
+            },
+
+            onUserIdLiveChange: function (oEvent) {
+                var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
+                var result = this._sanitizeUserId(sValue);
+
+                var oInput = oEvent.getSource();
+                if (oInput && oInput.getValue && result !== oInput.getValue()) {
+                    oInput.setValue(result);
+                }
+
+                var oFormModel = this.getView().getModel("formModel");
+                if (oFormModel) {
+                    oFormModel.setProperty("/USERID", result);
+                }
+
+                var reFull = /^[A-Z]{3}\d{7}$/;
+                var bValid = reFull.test(result);
+                if (oInput && oInput.setValueState) {
+                    if (result.length === 0) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Requerido: 3 letras y 7 números (ej: RRP1234567)");
+                    } else if (!bValid) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Formato inválido. Debe tener 3 letras seguidas de 7 números");
+                    } else {
+                        oInput.setValueState("None");
+                        oInput.setValueStateText("");
+                    }
+                }
+            },
+
+            onBirthdateChange: function (oEvent) {
+                var oInput = oEvent.getSource();
+                var sValue = (oEvent && oEvent.getParameter) ? (oEvent.getParameter("value") || "") : "";
+                var bValid = oEvent && oEvent.getParameter("valid");
+                var sNormalized = this._normalizeBirthdate(sValue);
+                var oFormModel = this.getView().getModel("formModel");
+                oFormModel.setProperty("/BIRTHDATE", sNormalized);
+
+                if (oInput && oInput.setValueState) {
+                    if (!sNormalized && sValue) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Introduce una fecha válida (formato yyyy-MM-dd)");
+                    } else if (bValid === false) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Introduce una fecha válida (formato yyyy-MM-dd)");
+                    } else {
+                        oInput.setValueState("None");
+                        oInput.setValueStateText("");
+                    }
+                }
+            },
+
+            onActiveToggle: function (oEvent) {
+                var bSelected = !!(oEvent && oEvent.getParameter && oEvent.getParameter("selected"));
+                var oFormModel = this.getView().getModel("formModel");
+                var oData = oFormModel.getData();
+                var oDetail = this._ensureDetailRowStructure(oData);
+                oDetail.ACTIVED = bSelected;
+                oDetail.DELETED = !bSelected;
+                oFormModel.setProperty("/DETAIL_ROW/ACTIVED", oDetail.ACTIVED);
+                oFormModel.setProperty("/DETAIL_ROW/DELETED", oDetail.DELETED);
+                oFormModel.setProperty("/DETAIL_ROW/DETAIL_ROW_REG", oDetail.DETAIL_ROW_REG);
+                oFormModel.setProperty("/ACTIVED", oDetail.ACTIVED);
+                oFormModel.setProperty("/DELETED", oDetail.DELETED);
             },
 
             // Live validation: Email (ej: usuario@dominio.com)
@@ -274,14 +526,59 @@ sap.ui.define(
             // Validaciones finales antes de crear/actualizar
             _validateUsername: function () {
                 var s = (this.getView().getModel("formModel").getProperty("/USERNAME") || "").toString().trim();
-                var re = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+)*$/;
-                var ok = s.length > 0 && re.test(s);
+                var re = /^[A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+(?: [A-Za-zÁÉÍÓÚÜÑÇáéíóúüñç]+){2,}$/;
+                var ok = re.test(s);
                 var oInput = this.byId && this.byId("usernameInput");
                 if (oInput) {
                     oInput.setValueState(ok ? "None" : "Error");
-                    oInput.setValueStateText(ok ? "" : "Empleado obligatorio. Sólo letras y espacios");
+                    oInput.setValueStateText(ok ? "" : "Empleado obligatorio. Usa mínimo 3 nombres con letras y espacios");
                 }
-                if (!ok) MessageBox.error("Empleado inválido. Solo letras y espacios (ej: Roberto Velazquez).");
+                if (!ok) MessageBox.error("Empleado inválido. Captura al menos 3 nombres con letras y espacios (ej: Roberto Rentería Pérez).");
+                return ok;
+            },
+
+            _validateUserId: function () {
+                var oForm = this.getView().getModel("formModel");
+                var sUserIdRaw = (oForm.getProperty("/USERID") || "").toString();
+                var sUserId = this._sanitizeUserId(sUserIdRaw);
+                oForm.setProperty("/USERID", sUserId);
+                var sOriginal = (oForm.getProperty("/ORIGINAL_USERID") || "").toString().trim();
+                var oInput = this.byId && this.byId("userIdInput");
+                if (oInput && oInput.getValue && oInput.getValue() !== sUserId) {
+                    oInput.setValue(sUserId);
+                }
+                var re = /^[A-Z]{3}\d{7}$/;
+                var bPatternOk = re.test(sUserId);
+
+                var sName = (oForm.getProperty("/USERNAME") || "").toString().trim();
+                var sExpected = this._getInitialsFromName(sName);
+                var bInitialsOk = bPatternOk && sUserId.slice(0, 3) === sExpected;
+                if (!sOriginal) {
+                    sOriginal = sUserId;
+                    oForm.setProperty("/ORIGINAL_USERID", sOriginal);
+                }
+                var ok = bPatternOk && bInitialsOk;
+
+                if (oInput) {
+                    if (!bPatternOk) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Formato inválido. Debe tener 3 letras seguidas de 7 números");
+                    } else if (!bInitialsOk) {
+                        oInput.setValueState("Error");
+                        oInput.setValueStateText("Las primeras 3 letras deben coincidir con el nombre capturado");
+                    } else {
+                        oInput.setValueState("None");
+                        oInput.setValueStateText("");
+                    }
+                }
+
+                if (!ok) {
+                    var sMsg = !bPatternOk
+                        ? "ID inválido. Usa el formato LLLNNNNNNN (ej: RRP1234567)."
+                        : "Las 3 primeras letras del ID deben corresponder al nombre capturado.";
+                    MessageBox.error(sMsg);
+                }
+
                 return ok;
             },
 
@@ -324,16 +621,27 @@ sap.ui.define(
             },
 
             _createUser: function () {
-                // Validaciones finales
-                if (!this._validateUsername()) { return; }
-                if (!this._validateEmail()) { return; }
-                if (!this._validatePhoneAndExtension()) { return; }
-                var oNewUserData = this.getView().getModel("formModel").getData(); // <-- Usa 'formModel'
+                var oNewUserData = JSON.parse(JSON.stringify(this.getView().getModel("formModel").getData())); // <-- Clonar 'formModel'
 
                 // Asignar USERID automático si no existe (o si estamos en creación)
                 if (!oNewUserData.USERID) {
                     oNewUserData.USERID = this._generateUserId(oNewUserData.USERNAME);
                 }
+
+                oNewUserData.USERID = this._sanitizeUserId(oNewUserData.USERID);
+                delete oNewUserData.ORIGINAL_USERID;
+                delete oNewUserData._id;
+                var sBirthCreate = this._normalizeBirthdate(oNewUserData.BIRTHDATE);
+                if (sBirthCreate) {
+                    oNewUserData.BIRTHDATE = sBirthCreate;
+                } else {
+                    delete oNewUserData.BIRTHDATE;
+                }
+                var oDetailCreate = this._ensureDetailRowStructure(oNewUserData);
+                oDetailCreate.DELETED = !oDetailCreate.ACTIVED;
+                oNewUserData.ACTIVED = oDetailCreate.ACTIVED;
+                oNewUserData.DELETED = oDetailCreate.DELETED;
+                oNewUserData.DETAIL_ROW = oDetailCreate;
 
                 // Comprobar unicidad en BD antes de crear (opcional)
                 var sUserName = (oNewUserData.USERNAME || "").toString().trim();
@@ -364,11 +672,12 @@ sap.ui.define(
                         .then(function (response) {
                             if (!response.ok) {
                                 return response.json().then(function (errorData) {
-                                    throw new Error(errorData.message || "Error del servidor: " + response.status);
-                                });
+                                    var sMsg = this._parseErrorMessage(errorData, "Error del servidor: " + response.status);
+                                    throw new Error(sMsg);
+                                }.bind(this));
                             }
                             return response.json();
-                        })
+                        }.bind(this))
                         .then(function (data) {
                             MessageToast.show("Usuario agregado correctamente.");
                             this._loadUsersFromAPI();
@@ -383,91 +692,65 @@ sap.ui.define(
 
             // Lógica de 'Actualizar' (NUEVA)
             _updateUser: function () {
-            // 1. Obtenemos los datos y hacemos una COPIA PROFUNDA para no afectar la vista
-            const oModelData = this.getView().getModel("formModel").getData();
-            const oUpdatedUserData = JSON.parse(JSON.stringify(oModelData));
-
-            // 2. Borramos campos de cabecera que no queremos enviar (Lógica de Negocio)
-            delete oUpdatedUserData.REGUSER;
-            delete oUpdatedUserData.MODUSER;
-            delete oUpdatedUserData.ACTIVED;
-            delete oUpdatedUserData.DELETED;
-            delete oUpdatedUserData.REGDATE;
-            delete oUpdatedUserData.REGTIME;
-            delete oUpdatedUserData.MODDATE;
-            delete oUpdatedUserData.MODTIME;
-
-            // 3. LIMPIEZA TÉCNICA (Aquí llamamos a la función nueva del PASO 1)
-            // Esto borrará _id y __v del usuario, de sus roles, de sus procesos, etc.
-            this._deepClean(oUpdatedUserData);
-
-            // 4. Formateo de Fecha (Igual que antes)
-            if (oUpdatedUserData.BIRTHDATE) {
-                let sFecha = oUpdatedUserData.BIRTHDATE;
-                // Validación extra por si viene como objeto
-                if (typeof sFecha !== 'string') {
-                    try {
-                        sFecha = new Date(sFecha).toISOString();
-                    } catch (e) {
-                        console.error("Error convirtiendo fecha:", e);
-                    }
+                const oUpdatedUserData = JSON.parse(JSON.stringify(this.getView().getModel("formModel").getData()));
+                oUpdatedUserData.USERID = this._sanitizeUserId(oUpdatedUserData.USERID);
+                oUpdatedUserData.ORIGINAL_USERID = (oUpdatedUserData.ORIGINAL_USERID || "").toString().trim();
+                const sBirthUpdate = this._normalizeBirthdate(oUpdatedUserData.BIRTHDATE);
+                if (sBirthUpdate) {
+                    oUpdatedUserData.BIRTHDATE = sBirthUpdate;
+                } else {
+                    delete oUpdatedUserData.BIRTHDATE;
                 }
-                // Cortamos la fecha
-                if (sFecha && sFecha.includes("T")) {
-                    oUpdatedUserData.BIRTHDATE = sFecha.split("T")[0];
-                }
-            }
+                var oDetailUpdate = this._ensureDetailRowStructure(oUpdatedUserData);
+                oDetailUpdate.DELETED = !oDetailUpdate.ACTIVED;
+                oUpdatedUserData.ACTIVED = oDetailUpdate.ACTIVED;
+                oUpdatedUserData.DELETED = oDetailUpdate.DELETED;
+                oUpdatedUserData.DETAIL_ROW = oDetailUpdate;
 
-            console.log("Payload FINAL (Super Limpio):", oUpdatedUserData);
+                delete oUpdatedUserData._id;
+                delete oUpdatedUserData.REGUSER;
+                delete oUpdatedUserData.MODUSER;
+                delete oUpdatedUserData.REGDATE;
+                delete oUpdatedUserData.REGTIME;
+                delete oUpdatedUserData.MODDATE;
+                delete oUpdatedUserData.MODTIME;
+                delete oUpdatedUserData.__v;
 
-            // 5. Empaquetado y envío
-            const oFinalPayload = { usuario: oUpdatedUserData };
-
-            const sUrl = "http://localhost:3333/api/users/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=AGUIZARE";
-
-            fetch(sUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(oFinalPayload),
-            })
-            .then((response) => {
-                if (!response.ok) {
-                    return response.json().then((err) => {
-                        throw new Error(err.message || "Error del servidor");
-                    });
-                }
-                return response.json();
-            })
-            .then((data) => {
-                MessageToast.show("Usuario actualizado correctamente.");
-                this._loadUsersFromAPI(); 
-                this.getView().getModel("viewModel").setProperty("/selectedUser", null);
-                this.onCancelForm(); 
-            })
-            .catch((error) => {
-                console.error("Error al actualizar usuario:", error);
-                MessageBox.error("No se pudo actualizar el usuario: " + error.message);
-            });
-        },
-
-            _deepClean: function (obj) {
-            if (obj !== null && typeof obj === "object") {
-                // Si es un objeto (y no un array), borramos las propiedades prohibidas
-                if (!Array.isArray(obj)) {
-                    delete obj._id;
-                    delete obj.__v;
-                }
-
-                // Recorremos sus hijos para limpiarlos también (Recursividad)
-                Object.keys(obj).forEach((key) => {
-                    const value = obj[key];
-                    if (typeof value === "object" && value !== null) {
-                        this._deepClean(value);
-                    }
-                });
-            }
-            return obj;
-        },
+                console.log(oUpdatedUserData);
+                 const oFinalPayload = { usuario: oUpdatedUserData };
+ 
+                 const sUrl =
+                     "http://localhost:3333/api/users/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=AGUIZARE";
+ 
+                 fetch(sUrl, {
+                     method: "POST",
+                     headers: { "Content-Type": "application/json" },
+                     body: JSON.stringify(oFinalPayload),
+                 })
+                     .then((response) => {
+                         if (!response.ok) {
+                             return response.json().then((err) => {
+                                 var sMsg = this._parseErrorMessage(err, "Error del servidor");
+                                 throw new Error(sMsg);
+                             });
+                         }
+                         return response.json();
+                    })
+                     .then((data) => {
+                         MessageToast.show("Usuario actualizado correctamente.");
+                         this._loadUsersFromAPI(); // Refrescar la tabla
+                         this.getView()
+                             .getModel("viewModel")
+                             .setProperty("/selectedUser", null); // Limpiar selección
+                         this.onCancelForm(); // Cerrar el diálogo
+                     })
+                     .catch((error) => {
+                         console.error("Error al actualizar usuario:", error);
+                         MessageBox.error(
+                             "No se pudo actualizar el usuario: " + error.message
+                         );
+                     });
+             },
 
             //Barra de busqueda
             onSearch: function (oEvent) {

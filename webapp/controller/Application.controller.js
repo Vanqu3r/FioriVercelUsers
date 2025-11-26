@@ -22,7 +22,7 @@ sap.ui.define(
 
         // Aquí empieza nuestro controlador
         return BaseController.extend("com.my.users.controller.Application", {
-            // Privilegios ahora se cargan desde la API, no estáticos
+            // Privilegios se cargan dinámicamente desde catálogos
 
             // Esta variable va a guardar el popup (diálogo) de las Vistas.
             // Empieza en 'null' para que la carguemos solo cuando la necesitemos.
@@ -400,8 +400,8 @@ sap.ui.define(
 
                 // --- Lógica para llenar la tabla de Privilegios ---
 
-                // 1. Traemos la lista de privilegios del modelo
-                const aMasterPrivileges = oModel.getProperty("/masterPrivileges");
+                // 1. Traemos la lista de privilegios desde el modelo cargado por la API
+                const aMasterPrivileges = oModel.getProperty("/masterPrivileges") || [];
 
                 // 2. Traemos los privilegios que SÍ están asignados a este proceso
                 const oPrivilegesMap = oModel.getProperty("/privilegesMap");
