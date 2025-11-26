@@ -22,14 +22,12 @@ sap.ui.define(
 
         // Aquí empieza nuestro controlador
         return BaseController.extend("com.my.users.controller.Application", {
+<<<<<<< HEAD
 
-            _aMasterPrivileges: [
-                { PRIVILEGIEID: "GET", Descripcion: "GET" },
-                { PRIVILEGIEID: "POST", Descripcion: "POST" },
-                { PRIVILEGIEID: "PUT", Descripcion: "PUT" },
-                { PRIVILEGIEID: "DELETE - HARD", Descripcion: "DELETE - HARD" },
-                { PRIVILEGIEID: "DELETE - SOFT", Descripcion: "DELETE - SOFT" },
-            ],
+            // Privilegios se cargan dinámicamente desde catálogos
+=======
+            // Privilegios ahora se cargan desde la API, no estáticos
+>>>>>>> a6988c3 (Privilegios desde api etiquetas)
 
             // Esta variable va a guardar el popup (diálogo) de las Vistas.
             // Empieza en 'null' para que la carguemos solo cuando la necesitemos.
@@ -59,6 +57,7 @@ sap.ui.define(
 
                     masterViews: [], // La lista de TODAS las vistas que existen
                     masterProcesses: [], // La lista de TODOS los procesos que existen
+                    masterPrivileges: [], // La lista de TODOS los privilegios que existen
                     masterDataMap: {}, // Un mapa para guardar los datos de cada app
 
                     views: [], // La lista que se ve en la primera tabla
@@ -146,10 +145,11 @@ sap.ui.define(
                 try {
                     // Promise.all hace que las 3 funciones se ejecuten en paralelo.
                     // No espera a que termine una para empezar la siguiente.
-                    const [oAppData, aMasterViews, aMasterProcesses] = await Promise.all([
+                    const [oAppData, aMasterViews, aMasterProcesses, aMasterPrivileges] = await Promise.all([
                         this._fetchAppData(), // Trae las asignaciones
                         this._fetchMasterViews(), // Trae la lista de vistas
                         this._fetchMasterProcesses(), // Trae la lista de procesos
+                        this._fetchMasterPrivileges(), // Trae la lista de privilegios
                     ]);
 
                     // Ponemos los datos que recibimos en nuestro modelo
@@ -157,6 +157,7 @@ sap.ui.define(
                     oModel.setProperty("/masterDataMap", oAppData.masterDataMap);
                     oModel.setProperty("/masterViews", aMasterViews);
                     oModel.setProperty("/masterProcesses", aMasterProcesses);
+                    oModel.setProperty("/masterPrivileges", aMasterPrivileges);
                 } catch (err) {
                     oModel.setProperty("/loadError", err.message);
                     MessageBox.error("Error al cargar los datos: " + err.message);
@@ -396,8 +397,13 @@ sap.ui.define(
                 }
                 // --- Lógica para llenar la tabla de Privilegios ---
 
-                // 1. Traemos la lista de privilegios 
-                const aMasterPrivileges = this._aMasterPrivileges;
+<<<<<<< HEAD
+                // 1. Traemos la lista de privilegios desde el modelo cargado por la API
+                const aMasterPrivileges = oModel.getProperty("/masterPrivileges") || [];
+=======
+                // 1. Traemos la lista de privilegios del modelo
+                const aMasterPrivileges = oModel.getProperty("/masterPrivileges");
+>>>>>>> a6988c3 (Privilegios desde api etiquetas)
 
                 // 2. Traemos los privilegios que SÍ están asignados a este proceso
                 const oPrivilegesMap = oModel.getProperty("/privilegesMap");
@@ -761,7 +767,7 @@ sap.ui.define(
             /**
              * Llama a la API de Catálogos para CREAR un nuevo Proceso.
              */
-            __createMasterProcess: async function (oProcessData) {
+            _createMasterProcess: async function (oProcessData) {
                 // Es la misma API, solo cambia el payload
                 const sApiRoute = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB`;
 
@@ -1118,6 +1124,55 @@ sap.ui.define(
                 return oProcesosData.valores.map((process) => ({
                     PROCESSID: process.IDVALOR,
                     Descripcion: process.DESCRIPCION,
+                }));
+            },
+
+            /**
+             * Trae la lista maestra de Privilegios desde la API de Catálogos.
+             */
+            _fetchMasterPrivileges: async function () {
+                const sApiRoute =
+                    "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdPrivilegios";
+
+                const res = await fetch(sApiRoute, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({}),
+                });
+                if (!res.ok)
+                    throw new Error(
+                        `Error HTTP ${res.status} al cargar los privilegios maestros`
+                    );
+
+                const data = await res.json();
+                if (!data.success) {
+                    throw new Error(
+                        data.messageUSR || "La API de catálogos (privilegios) no tuvo éxito"
+                    );
+                }
+
+                const aDataRes = data.data[0]?.dataRes;
+                if (!aDataRes || aDataRes.length === 0) {
+                    console.warn("No se encontró 'dataRes' en catálogos (privilegios)");
+                    return [];
+                }
+
+                // Buscamos el objeto que tiene la etiqueta "IdPrivilegios"
+                const oPrivilegiosData = aDataRes.find(
+                    (item) => item.IDETIQUETA === "IdPrivilegios"
+                );
+
+                if (!oPrivilegiosData || !oPrivilegiosData.valores) {
+                    console.warn(
+                        "No se encontró 'IdPrivilegios' o sus 'valores' en la respuesta"
+                    );
+                    return [];
+                }
+
+                // Devolvemos la lista de 'valores'
+                return oPrivilegiosData.valores.map((priv) => ({
+                    PRIVILEGIEID: priv.IDVALOR,
+                    Descripcion: priv.DESCRIPCION,
                 }));
             },
 
