@@ -22,8 +22,7 @@ sap.ui.define(
 
         // Aquí empieza nuestro controlador
         return BaseController.extend("com.my.users.controller.Application", {
-            // Esta es la lista de privilegios que querías.
-            // Es "estática", o sea, no la pedimos de una API, solo la escribimos aquí.
+
             _aMasterPrivileges: [
                 { PRIVILEGIEID: "GET", Descripcion: "GET" },
                 { PRIVILEGIEID: "POST", Descripcion: "POST" },
@@ -97,7 +96,7 @@ sap.ui.define(
                         processQuery: "", // Para guardar el texto de búsqueda de procesos
                     },
                     // Propiedad para resaltar dinámicamente
-                    highlightState: "None", // Global para mensajes (opcional)
+                    highlightState: "None",
                 });
 
                 // Aquí conectamos nuestro "cerebro" (oViewModel) a la vista.
@@ -204,7 +203,7 @@ sap.ui.define(
                         // ...y le agregamos la 'isAssigned' (true o false)
                         isAssigned: aAssignedViewIds.has(oMasterView.VIEWSID),
                         _busy: false, // para el spinner de cada fila
-                        _highlightState: "None", // <-- AÑADIDO: Estado de Resaltado
+                        _highlightState: "None",
                     }));
 
                     // Ponemos la lista final en el modelo (la tabla 1 se actualiza)
@@ -296,9 +295,7 @@ sap.ui.define(
                 // Limpiamos las tablas de abajo
                 this._clearProcessAndPrivilegeSelection();
 
-                // ----------------------------------------------------
-                // Lógica para la NUEVA selección
-                // ----------------------------------------------------
+
                 if (!oContext) {
                     // Si no hay contexto (deselección manual), terminamos aquí.
                     oModel.setProperty("/selectedView", null);
@@ -324,7 +321,7 @@ sap.ui.define(
                     return;
                 }
 
-                // ELIMINADO: Ya no se aplica Resaltado NARANJA (Warning) por solo seleccionar.
+
 
                 // --- Lógica para llenar la tabla de Procesos ---
 
@@ -377,9 +374,7 @@ sap.ui.define(
                 oModel.setProperty("/selectedPrivilege", null);
                 this.byId("privilegesTable").clearSelection();
 
-                // ----------------------------------------------------
-                // Lógica para la NUEVA selección
-                // ----------------------------------------------------
+
                 if (!oContext) {
                     oModel.setProperty("/selectedProcess", null);
                     return;
@@ -399,12 +394,9 @@ sap.ui.define(
                     oModel.setProperty("/selectedProcess", null);
                     return;
                 }
-
-                // ELIMINADO: Ya no se aplica Resaltado NARANJA (Warning) por solo seleccionar.
-
                 // --- Lógica para llenar la tabla de Privilegios ---
 
-                // 1. Traemos la lista ESTÁTICA de privilegios (la de arriba)
+                // 1. Traemos la lista de privilegios 
                 const aMasterPrivileges = this._aMasterPrivileges;
 
                 // 2. Traemos los privilegios que SÍ están asignados a este proceso
@@ -994,16 +986,15 @@ sap.ui.define(
                         (view.PROCESS || []).forEach((proc) => {
                             aProcesses.push({
                                 PROCESSID: proc.PROCESSID,
-                                Descripcion: proc.PROCESSID, // La API no trae descripción, usamos el ID
+                                Descripcion: proc.PROCESSID,
                             });
 
-                            // --- Esta es la parte que corregimos ---
+
                             const aPrivileges = [];
-                            // Recorremos los privilegios de este proceso
-                            // (El backend lo tiene como PRIVILEGE, no PRIVILEGES)
+
                             (proc.PRIVILEGE || []).forEach((priv) => {
                                 aPrivileges.push({
-                                    // Guardamos con 'PRIVILEGEID' para que coincida con la lógica
+
                                     PRIVILEGIEID: priv.PRIVILEGEID,
                                     Descripcion: priv.PRIVILEGEID,
                                 });
@@ -1034,7 +1025,7 @@ sap.ui.define(
                 const sApiRoute =
                     "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdVistas";
 
-                // Esta API usa POST para traer datos (raro, pero así es)
+      
                 const res = await fetch(sApiRoute, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
