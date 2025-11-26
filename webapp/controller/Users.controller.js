@@ -23,8 +23,8 @@ sap.ui.define(
                     ORIGINAL_USERID: "",
                     USERNAME: "",
                     BIRTHDATE: "",
-                    COMPANYID: 1000,
-                    CEDIID: 2001,
+                    COMPANYID: "",
+                    CEDIID: "",
                     EMPLOYEEID: null,
                     EMAIL: "",
                     ALIAS: "",
@@ -65,6 +65,15 @@ sap.ui.define(
                 // Modelo para el formulario de usuario (agregar/editar)
                 const oFormModel = new JSONModel(this._getBlankUser()); // inicializa con datos en blanco
                 this.getView().setModel(oFormModel, "formModel"); // asigna el modelo a la vista con nombre "formModel"
+
+                const oCatalogModel = new JSONModel({
+                    sociedades: [],
+                    cedis: [],
+                    hasCedis: false,
+                });
+                this.getView().setModel(oCatalogModel, "catalogModel");
+                this._sociedadesRaw = [];
+                this._loadSociedadesFromAPI();
             },
             
             // Función estándar para obtener el router. El router maneja la navegación entre vistas
@@ -115,6 +124,227 @@ sap.ui.define(
                     });
             },
 
+            _loadSociedadesFromAPI: function () {
+                const oCatalogModel = this.getView().getModel("catalogModel");
+                if (!oCatalogModel) {
+                    return;
+                }
+
+                const sUrl = "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=getJerarquia&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=SOCIEDAD";
+
+                fetch(sUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({}),
+                })
+                    .then((response) => {
+                        if (!response.ok) {
+                            throw new Error("Error HTTP: " + response.status);
+                        }
+                        return response.json();
+                    })
+                    .then((data) => {
+                        const aDataRes = data?.data?.[0]?.dataRes;
+                        this._sociedadesRaw = Array.isArray(aDataRes) ? aDataRes : [];
+                        const aSociedades = this._sociedadesRaw.map(this._mapCatalogItem, this);
+                        oCatalogModel.setProperty("/sociedades", aSociedades);
+
+                        const oFormModel = this.getView().getModel("formModel");
+                        if (oFormModel) {
+                            const sCompany = oFormModel.getProperty("/COMPANYID");
+                            const sCedi = oFormModel.getProperty("/CEDIID");
+                            if (sCompany) {
+                                this._syncFormComboboxes();
+                            } else {
+                                oCatalogModel.setProperty("/hasCedis", false);
+                            }
+                        }
+                    })
+                    .catch((error) => {
+                        this._sociedadesRaw = [];
+                        console.error("Error al cargar sociedades:", error);
+                        MessageBox.error("No se pudieron cargar las sociedades. Intente más tarde.");
+                    });
+            },
+
+
+            _mapCatalogItem: function (oEntry) {
+                if (!oEntry) {
+                    return {
+                        key: "",
+                        text: "",
+                    };
+                }
+                var sId = oEntry.IDVALOR !== undefined && oEntry.IDVALOR !== null ? String(oEntry.IDVALOR) : "";
+                var sDescription = oEntry.DESCRIPCION || oEntry.VALOR || oEntry.ALIAS || sId;
+                var sText = sDescription || sId;
+                if (sId && sDescription && sDescription.indexOf("(" + sId + ")") === -1) {
+                    sText = sDescription + " (" + sId + ")";
+                }
+                return {
+                    key: sId,
+                    text: sText,
+                };
+            },
+
+            _extractKeyFromComboInput: function (sValue) {
+                if (!sValue && sValue !== 0) {
+                    return "";
+                }
+                var sTrimmed = String(sValue).trim();
+                if (!sTrimmed) {
+                    return "";
+                }
+                var aMatch = /\(([^)]+)\)\s*$/.exec(sTrimmed);
+                if (aMatch && aMatch[1]) {
+                    return aMatch[1].trim();
+                }
+                return sTrimmed;
+            },
+
+            _setComboValueState: function (sId, sState, sText) {
+                var oControl = this.byId(sId);
+                if (oControl) {
+                    oControl.setValueState(sState || "None");
+                    oControl.setValueStateText(sText || "");
+                }
+            },
+
+            _clearCediData: function () {
+                const oCatalogModel = this.getView().getModel("catalogModel");
+                const oFormModel = this.getView().getModel("formModel");
+                if (oCatalogModel) {
+                    oCatalogModel.setProperty("/cedis", []);
+                    oCatalogModel.setProperty("/hasCedis", false);
+                }
+                if (oFormModel) {
+                    oFormModel.setProperty("/CEDIID", "");
+                }
+            },
+
+            _updateCedisForCompany: function (sCompanyId, sSelectedCedi) {
+                const oCatalogModel = this.getView().getModel("catalogModel");
+                const oFormModel = this.getView().getModel("formModel");
+                if (!oCatalogModel || !oFormModel) {
+                    return;
+                }
+
+                const sCompanyKey = sCompanyId ? String(sCompanyId) : "";
+                const sCediKey = sSelectedCedi !== undefined && sSelectedCedi !== null ? String(sSelectedCedi) : "";
+                let aCedis = [];
+
+                if (sCompanyKey && Array.isArray(this._sociedadesRaw)) {
+                    const oSociedad = this._sociedadesRaw.find(function (item) {
+                        return String(item.IDVALOR) === sCompanyKey;
+                    });
+                    if (oSociedad && Array.isArray(oSociedad.hijos)) {
+                        aCedis = oSociedad.hijos.map(this._mapCatalogItem, this);
+                    }
+                }
+
+                oCatalogModel.setProperty("/cedis", aCedis);
+                oCatalogModel.setProperty("/hasCedis", aCedis.length > 0);
+
+                if (aCedis.some(function (item) { return item.key === sCediKey; })) {
+                    oFormModel.setProperty("/CEDIID", sCediKey);
+                } else {
+                    oFormModel.setProperty("/CEDIID", "");
+                }
+            },
+
+            _syncFormComboboxes: function () {
+                const oFormModel = this.getView().getModel("formModel");
+                if (!oFormModel) {
+                    return;
+                }
+                const sCompanyId = oFormModel.getProperty("/COMPANYID");
+                const sCediId = oFormModel.getProperty("/CEDIID");
+                const sNormalizedCompany = sCompanyId !== undefined && sCompanyId !== null ? String(sCompanyId) : "";
+                const sNormalizedCedi = sCediId !== undefined && sCediId !== null ? String(sCediId) : "";
+                oFormModel.setProperty("/COMPANYID", sNormalizedCompany);
+                oFormModel.setProperty("/CEDIID", sNormalizedCedi);
+                this._updateCedisForCompany(sNormalizedCompany, sNormalizedCedi);
+                if (!sNormalizedCompany) {
+                    this._clearCediData();
+                }
+            },
+
+            onCompanyComboChange: function (oEvent) {
+                var oCombo = oEvent.getSource();
+                var oFormModel = this.getView().getModel("formModel");
+                if (!oCombo || !oFormModel) {
+                    return;
+                }
+
+                var oSelectedItem = oEvent.getParameter("selectedItem");
+                var sSelectedKey = oSelectedItem ? oSelectedItem.getKey() : oCombo.getSelectedKey();
+                var sInputValue = oEvent.getParameter("newValue") || "";
+
+                if (!sSelectedKey && sInputValue) {
+                    var sGuessedKey = this._extractKeyFromComboInput(sInputValue);
+                    var aItems = oCombo.getItems() || [];
+                    var oMatch = aItems.find(function (oItem) {
+                        return oItem.getKey() === sGuessedKey;
+                    });
+                    if (oMatch) {
+                        sSelectedKey = oMatch.getKey();
+                        oCombo.setSelectedKey(sSelectedKey);
+                    }
+                }
+
+                sSelectedKey = sSelectedKey ? String(sSelectedKey) : "";
+
+                oFormModel.setProperty("/COMPANYID", sSelectedKey);
+                oFormModel.setProperty("/CEDIID", "");
+
+                if (sSelectedKey) {
+                    this._updateCedisForCompany(sSelectedKey, "");
+                    this._setComboValueState("companyCombo", "None");
+                    this._setComboValueState("cediCombo", "None");
+                } else {
+                    this._clearCediData();
+                    var bHasInput = !!sInputValue.trim();
+                    this._setComboValueState("companyCombo", bHasInput ? "Error" : "None", bHasInput ? "Selecciona una sociedad válida." : "");
+                }
+            },
+
+            onCediComboChange: function (oEvent) {
+                var oCombo = oEvent.getSource();
+                var oFormModel = this.getView().getModel("formModel");
+                var oCatalogModel = this.getView().getModel("catalogModel");
+                if (!oCombo || !oFormModel) {
+                    return;
+                }
+
+                var oSelectedItem = oEvent.getParameter("selectedItem");
+                var sSelectedKey = oSelectedItem ? oSelectedItem.getKey() : oCombo.getSelectedKey();
+                var sInputValue = oEvent.getParameter("newValue") || "";
+
+                if (!sSelectedKey && sInputValue) {
+                    var sGuessedKey = this._extractKeyFromComboInput(sInputValue);
+                    var aItems = oCombo.getItems() || [];
+                    var oMatch = aItems.find(function (oItem) {
+                        return oItem.getKey() === sGuessedKey;
+                    });
+                    if (oMatch) {
+                        sSelectedKey = oMatch.getKey();
+                        oCombo.setSelectedKey(sSelectedKey);
+                    }
+                }
+
+                sSelectedKey = sSelectedKey ? String(sSelectedKey) : "";
+                oFormModel.setProperty("/CEDIID", sSelectedKey);
+
+                var bHasCedis = !!(oCatalogModel && oCatalogModel.getProperty("/hasCedis"));
+                if (bHasCedis && !sSelectedKey) {
+                    this._setComboValueState("cediCombo", "Error", "Selecciona un CEDI válido.");
+                } else {
+                    this._setComboValueState("cediCombo", "None");
+                }
+            },
+
             onRefresh: function () {
                 this._loadUsersFromAPI(); // Recarga los usuarios desde la API
             },
@@ -132,6 +362,9 @@ sap.ui.define(
                 oBlankUser.ACTIVED = oBlankUser.DETAIL_ROW.ACTIVED;
                 oBlankUser.DELETED = oBlankUser.DETAIL_ROW.DELETED;
                 oFormModel.setData(oBlankUser); // Resetea el modelo del formulario a valores en blanco
+                this._setComboValueState("companyCombo", "None");
+                this._setComboValueState("cediCombo", "None");
+                this._clearCediData();
 
                 if (!this._pUserFormDialog) { // Si el diálogo no está cargado, lo carga
                     this._pUserFormDialog = Fragment.load({
@@ -176,6 +409,9 @@ sap.ui.define(
                 oFormModel.setProperty("/DETAIL_ROW/DETAIL_ROW_REG", oDetail.DETAIL_ROW_REG);
                 oFormModel.setProperty("/ACTIVED", oDetail.ACTIVED);
                 oFormModel.setProperty("/DELETED", oDetail.DELETED);
+                this._syncFormComboboxes();
+                this._setComboValueState("companyCombo", "None");
+                this._setComboValueState("cediCombo", "None");
 
                 if (!this._pUserFormDialog) { //sino existe el dialogo para agregar a un nuevo usuario, en este caso editar, lo carga
                     this._pUserFormDialog = Fragment.load({
@@ -206,6 +442,7 @@ sap.ui.define(
                 if (!this._validateUserId()) { return; }
                 if (!this._validateEmail()) { return; }
                 if (!this._validatePhoneAndExtension()) { return; }
+                if (!this._validateCompanyAndCedi()) { return; }
 
                 var bIsEditMode = this.getView().getModel("viewModel").getProperty("/isEditMode");
                 if (bIsEditMode) {
@@ -618,6 +855,33 @@ sap.ui.define(
                     return false;
                 }
                 return true;
+            },
+
+            _validateCompanyAndCedi: function () {
+                var oFormModel = this.getView().getModel("formModel");
+                var oCatalogModel = this.getView().getModel("catalogModel");
+                var sCompany = oFormModel ? oFormModel.getProperty("/COMPANYID") : "";
+                var sCedi = oFormModel ? oFormModel.getProperty("/CEDIID") : "";
+                sCompany = sCompany !== undefined && sCompany !== null ? String(sCompany).trim() : "";
+                sCedi = sCedi !== undefined && sCedi !== null ? String(sCedi).trim() : "";
+
+                var bValid = true;
+                if (!sCompany) {
+                    this._setComboValueState("companyCombo", "Error", "Selecciona una sociedad.");
+                    bValid = false;
+                }
+
+                var bHasCedis = !!(oCatalogModel && oCatalogModel.getProperty("/hasCedis"));
+                if (bHasCedis && !sCedi) {
+                    this._setComboValueState("cediCombo", "Error", "Selecciona un CEDI.");
+                    bValid = false;
+                }
+
+                if (!bValid) {
+                    MessageBox.error("Completa los campos obligatorios de compañía y CEDI.");
+                }
+
+                return bValid;
             },
 
             _createUser: function () {
