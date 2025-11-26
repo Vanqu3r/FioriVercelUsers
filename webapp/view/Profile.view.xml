@@ -85,9 +85,6 @@
                             <Label text="{i18n>aliasLabel}" />
                             <Text text="{/value/0/data/0/dataRes/ALIAS}" /> 
                         
-                            <Label text="Fecha de Cumpleaños" />
-                            <Text text="{= ${/value/0/data/0/dataRes/BIRTHDATE} ? ${/value/0/data/0/dataRes/BIRTHDATE}.split('T')[0] : '' }" />
-
                             <core:Title text="{i18n>contactInfoTitle}" />
                             
                             <Label text="{i18n>emailLabel}" />

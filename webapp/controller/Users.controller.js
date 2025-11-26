@@ -105,6 +105,7 @@ sap.ui.define(
                     })
                     .then((data) => {
                         const users = data?.value?.[0]?.data?.[0]?.dataRes || []; // Extrae el array de usuarios de la respuesta
+                        console.log("Usuarios recibidos:", users.length);
 
                         if (!Array.isArray(users) || users.length === 0) { /// si el arreglo no es válido o está vacío
                             MessageToast.show("No se encontraron usuarios."); //MessageToeast muestra un mensaje emergente
@@ -1038,7 +1039,7 @@ sap.ui.define(
                 if (!oTable) {
                     return;
                 }
-                var oBinding = oTable.getBinding("items");
+                var oBinding = oTable.getBinding("items") || oTable.getBinding("rows");
                 if (!oBinding) {
                     return;
                 }
@@ -1099,25 +1100,34 @@ sap.ui.define(
     }
 },
 
-            //  objeto 'usuario' de la fila seleccionada
+            // Selección de usuario en la tabla móvil
             onRowSelect: function (oEvent) {
-    const bSelected = oEvent.getParameter("selected"); 
-    const oListItem = oEvent.getParameter("listItem");
-    const oContext = oListItem.getBindingContext("usersModel");
-    const oViewModel = this.getView().getModel("viewModel");
+                var oViewModel = this.getView().getModel("viewModel");
+                var oListItem = oEvent.getParameter("listItem");
+                var bSelected = oEvent.getParameter("selected");
 
-    if (bSelected) {
-        const oSelectedUser = oContext.getObject();
-        
-        // 1. Guardar el usuario seleccionado en el viewModel
-        // Esto automáticamente habilita los botones 'Detalles', 'Editar' y 'Eliminar'
-        oViewModel.setProperty("/selectedUser", oSelectedUser); 
-    } else {
-         // Si se deselecciona, limpia el selectedUser para desactivar los botones
-         oViewModel.setProperty("/selectedUser", null);
-    }
-    
-},
+                if (bSelected && oListItem && oListItem.getBindingContext) {
+                    var oContext = oListItem.getBindingContext("usersModel");
+                    if (oContext) {
+                        oViewModel.setProperty("/selectedUser", oContext.getObject());
+                        return;
+                    }
+                }
+
+                var oTable = oEvent.getSource();
+                if (oTable && oTable.getSelectedItem) {
+                    var oSelected = oTable.getSelectedItem();
+                    if (oSelected && oSelected.getBindingContext) {
+                        var oSelectedContext = oSelected.getBindingContext("usersModel");
+                        if (oSelectedContext) {
+                            oViewModel.setProperty("/selectedUser", oSelectedContext.getObject());
+                            return;
+                        }
+                    }
+                }
+
+                oViewModel.setProperty("/selectedUser", null);
+            },
             
             // Lógica de navegación al perfil con verificación de router
             onNavToProfile: function(sUserId) {

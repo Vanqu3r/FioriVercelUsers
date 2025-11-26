@@ -7,12 +7,11 @@
     <Page
         id="usersPage"
         title="Usuarios"
-        applyContentPadding="false"
+        showHeader="true"
     >
         <content>
             <!-- Barra superior con buscador y botones CRUD -->
             <Toolbar>
-                <!-- BRIT: ComboBox con los encabezados de la tabla; cada item tiene key = nombre de propiedad en el modelo -->
                 <ComboBox
                     id="searchFieldSelect"
                     selectedKey="USERNAME"
@@ -63,61 +62,60 @@
                 <Title text="Usuarios ({= ${usersModel>/users}.length })" />
             </Toolbar>
 
-            <!-- Tabla de usuarios -->
-            <Table
-                id="usersTable"
-                inset="false"
-                mode="SingleSelectMaster"
-                growing="true"
-                growingScrollToLoad="true"
-                growingThreshold="50"
-                items="{
-          path: 'usersModel>/users'
-        }"
-                selectionChange=".onRowSelect"
-            >
-                <columns>
-                    <Column>
-                        <Text text="User ID" />
-                    </Column>
-                    <Column>
-                        <Text text="Nombre de Usuario" />
-                    </Column>
-                    <Column>
-                        <Text text="Alias" />
-                    </Column>
-                    <Column>
-                        <Text text="Correo Electrónico" />
-                    </Column>
-                    <Column>
-                        <Text text="Teléfono" />
-                    </Column>
-                    <Column>
-                        <Text text="Extensión" />
-                    </Column>
-                    <Column>
-                        <Text text="Activo" />
-                    </Column>
-                </columns>
-
-                <items>
-                    <ColumnListItem>
-                        <cells>
-                            <Text text="{usersModel>USERID}" />
-                            <Text text="{usersModel>USERNAME}" />
-                            <Text text="{usersModel>ALIAS}" />
-                            <Text text="{usersModel>EMAIL}" />
-                            <Text text="{usersModel>PHONENUMBER}" />
-                            <Text text="{usersModel>EXTENSION}" />
-                            <ObjectStatus
-                                text="{= ${usersModel>ACTIVED} ? 'Activo' : 'Inactivo' }"
-                                state="{= ${usersModel>ACTIVED} ? 'Success' : 'Error' }"
-                                icon="{= ${usersModel>ACTIVED} ? 'sap-icon://accept' : 'sap-icon://decline' }"
-                            />
-                        </cells>
-                    </ColumnListItem>
-                </items>
-            </Table>
+            <ScrollContainer horizontal="true" vertical="false" focusable="false">
+                <Table
+                    id="usersTable"
+                    inset="false"
+                    mode="SingleSelectMaster"
+                    sticky="ColumnHeaders"
+                    growing="true"
+                    growingScrollToLoad="true"
+                    growingThreshold="100"
+                    items="{usersModel>/users}"
+                    selectionChange=".onRowSelect"
+                >
+                    <columns>
+                        <Column width="10rem">
+                            <Text text="User ID" />
+                        </Column>
+                        <Column width="14rem">
+                            <Text text="Nombre de Usuario" />
+                        </Column>
+                        <Column width="12rem">
+                            <Text text="Alias" />
+                        </Column>
+                        <Column width="16rem">
+                            <Text text="Correo Electrónico" />
+                        </Column>
+                        <Column width="10rem">
+                            <Text text="Teléfono" />
+                        </Column>
+                        <Column width="8rem">
+                            <Text text="Extensión" />
+                        </Column>
+                        <Column width="9rem">
+                            <Text text="Activo" />
+                        </Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem type="Active">
+                            <cells>
+                                <Text text="{usersModel>USERID}" />
+                                <Text text="{usersModel>USERNAME}" />
+                                <Text text="{usersModel>ALIAS}" />
+                                <Text text="{usersModel>EMAIL}" />
+                                <Text text="{usersModel>PHONENUMBER}" />
+                                <Text text="{usersModel>EXTENSION}" />
+                                <ObjectStatus
+                                    text="{= ${usersModel>ACTIVED} ? 'Activo' : 'Inactivo' }"
+                                    state="{= ${usersModel>ACTIVED} ? 'Success' : 'Error' }"
+                                    icon="{= ${usersModel>ACTIVED} ? 'sap-icon://accept' : 'sap-icon://decline' }"
+                                />
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+            </ScrollContainer>
         </content>
     </Page>
 </mvc:View>
