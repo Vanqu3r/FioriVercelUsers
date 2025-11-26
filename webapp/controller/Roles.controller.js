@@ -8,20 +8,22 @@ sap.ui.define([
 
   function (Controller, MessageToast, MessageBox, JSONModel) {
     "use strict";
-
+//CORREGIR ESTO
     return Controller.extend("com.my.users.controller.Roles", {
-      _sBaseUrl: "http://localhost:3333/api",
+      _sBaseUrl: "https://gadev-usuarios.onrender.com/api",
 
       _getApiParams: function () {
         const sDBType = this._oAppModel?.getProperty("/databaseType") || "MongoDB";
         return `DBServer=${sDBType}&LoggedUser=AQUIZARE`;
       },
+      // Para APLICACIONES
       _getApiParamsApps: function () {
         const sDBType = this._oAppModel?.getProperty("/databaseType") || "MongoDB";
         return `dbserver=${sDBType}&LoggedUser=AQUIZARE`;
       },
       onInit: function () {
         this._oAppModel = this.getOwnerComponent().getModel("appModel");
+        this._filterType = "ALL"; // Filtro por defecto
 
         const viewModel = new JSONModel({
           selectedRole: null,
@@ -29,175 +31,402 @@ sap.ui.define([
           dialogTitle: "", // Ya no es necesario
           dialogTitleApp: "",
           form: { ROLEID: "", ROLENAME: "", DESCRIPTION: "" }, // Se usa para Crear y Editar
-          formApp: { APPID: "", NAME: "", DESCRIPTION: "" }
+          formApp: { APPID: "", NAME: "", ROLENAME: "" }
         });
         this.getView().setModel(viewModel, "viewModel");
+        this._appsLoaded = false; //
+this._rolesLoaded = false; //
         this._getAllRoles();
         this._getAllApplications();
       },
+
+      //---------------------------------
+_checkReady: function () {
+    if (this.rolesLoaded && this.appsLoaded) {
+        console.log("Roles y aplicaciones listas.");
+        this.onRoleSelectionChange({
+            getSource: () => this.byId("tablaRoles")
+        });
+    }
+},
+
+
+
+//---------------------------------------
+// ============================================================
+// FORMATTERS — Estado del Rol (Texto y Color)
+// ============================================================
+formatStateText: function (state) {
+  if (!state) return "";
+  return state.toUpperCase();  // NUEVO / EDITADO
+},
+
+formatStateColor: function (state) {
+  if (!state) return "None";
+
+  switch (state.toLowerCase()) {
+    case "nuevo":
+      return "Success"; // Verde
+    case "editado":
+      return "Warning"; // Naranja
+    default:
+      return "None";
+  }
+},
+
 
       // ============================================================
       // CARGA DE ROLES
       // ============================================================
 
-      _getAllRoles: async function () {
-        try {
-          const response = await fetch(`${this._sBaseUrl}/roles/crud?ProcessType=getAll&${this._getApiParams()}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" }
-          });
+_getAllRoles: async function () {
+  try {
+    const response = await fetch(
+      `${this._sBaseUrl}/roles/crud?ProcessType=getAll&${this._getApiParams()}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" }
+      }
+    );
 
-          const data = await response.json();
-          console.log("Roles RAW:", data);
-          const roles = data?.value?.[0]?.data?.[0]?.dataRes || [];
+    const data = await response.json();
+    console.log("Roles RAW:", data);
 
-          const model = new JSONModel({ value: roles });
-          this.getView().setModel(model, "roles");
+    // Obtención de roles (misma lógica que ya tienes)
+    let roles = data?.value?.[0]?.data?.[0]?.dataRes || [];
 
-          // GUARDAR COPIA ORIGINAL PARA RESETEAR BÚSQUEDA
-          this.getView().setModel(new JSONModel({ value: roles }), "rolesOriginal");
+    // AGREGAR PROPIEDAD STATE SI NO EXISTE
+    roles = roles.map(r => ({
+        ...r,
+        STATE: r.STATE || ""   // Si backend NO lo envía, lo dejamos vacío
+    }));
 
-          // Seleccionar el primer elemento si hay datos
-          if (roles.length > 0) {
-            const tbl = this.byId("tblRoles");
-            tbl.setSelectedIndex(0);
-            this.onRoleSelectionChange({ getSource: () => tbl });
-          }
-        } catch (err) {
-          MessageToast.show("Error cargando roles");
-        }
-      },
+    // Modelos
+    const model = new JSONModel({ value: roles });
+    this.getView().setModel(model, "roles");
+
+    // Copia original para filtros
+    this.getView().setModel(new JSONModel({ value: roles }), "rolesOriginal");
+
+    this._rolesLoaded = true;
+    this._checkReady();
+
+  } catch (err) {
+    MessageToast.show("Error cargando roles");
+  }
+
+  this._rolesLoaded = true;
+
+  // Ordenar automáticamente al cargar
+  this._sortRoles();
+},
 
 
       // ============================================================
       // CARGA DE APLICACIONES
       // ============================================================
 
-      _getAllApplications: async function () {
-        try {
-          const response = await fetch(`${this._sBaseUrl}/application/crud?ProcessType=getAplications&${this._getApiParamsApps()}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" }
-          });
+_getAllApplications: function () {
+    const that = this;
 
-          const data = await response.json();
-          console.log("APPS RAW:", data);
-          const apps =
-            data?.dataPaso?.dataRes ||
-            data?.data?.[0]?.dataRes ||
-            data?.dataRes || [];
-          this.getView().setModel(new JSONModel(apps), "applications");
+    this.byId("tblApplications").setBusy(true);
 
-          //GUARDAR COPIA ORIGINAL DE APPS
-          this.getView().setModel(new JSONModel(apps), "appsOriginal");
-        } catch (err) {
-          MessageToast.show("Error cargando aplicaciones");
-        }
-      },
+    const url = `${this._sBaseUrl}/application/crud?ProcessType=getAplications&${this._getApiParamsApps()}`;
+
+    return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+    })
+        .then(response => {
+            if (!response.ok) throw new Error("HTTP error " + response.status);
+            return response.json();
+        })
+        .then(data => {
+            console.log("Aplicaciones cargadas:", data);
+
+            // Extraer los datos según tu backend
+            const apps =
+                data?.dataPaso?.dataRes ||
+                data?.data?.[0]?.dataRes ||
+                data?.dataRes ||
+                [];
+
+const appsModel = new sap.ui.model.json.JSONModel(apps);
+const appsOriginal = new sap.ui.model.json.JSONModel(apps);
+
+that.getView().setModel(appsModel, "filteredApps");   // ← La tabla usa este
+that.getView().setModel(appsOriginal, "appsOriginal"); // ← Respaldo original
+ that._sortApps();   // ← AHORA SI FUNCIONA
+
+            that._appsLoaded = true;
+            that._checkReady();
+        })
+        .catch(err => {
+            console.error("Error al obtener aplicaciones:", err);
+            //sap.m.MessageToast.show("Error al obtener aplicaciones");
+        })
+        .finally(() => {
+            that.byId("tblApplications").setBusy(false);
+        });
+},
+
 
       // ============================================================
       // SELECCIÓN DE ROL
       // ============================================================
 
       onRoleSelectionChange: function (oEvent) {
-        const tbl = oEvent.getSource();
-        const ctx = tbl.getContextByIndex(tbl.getSelectedIndex());
-        if (!ctx) {
-          // Si deseleccionamos todo
-          this.getView().getModel("viewModel").setProperty("/selectedRole", null);
-          this.getView().setModel(new JSONModel([]), "filteredApps");
-          return;
-        };
 
-        const role = ctx.getObject();
-        this.getView().getModel("viewModel").setProperty("/selectedRole", role);
-        const allApps = this.getView().getModel("applications").getData();
-        const assigned = (role.PROCESS || []).map(p => p.NAMEAPP);
-        const filtered = allApps.map(app => ({
-          ...app,
-          Asignada: assigned.includes(app.NAME)
-        }));
-        this.getView().setModel(new JSONModel(filtered), "filteredApps");
-        console.log("Rol Seleccionado:", role);
-        console.log("Apps filtradas:", filtered);
-      },
+    // 1. Evitar error si aún no llegaron las aplicaciones
+    if (!this._appsLoaded) {
+        console.warn("Las aplicaciones aún no están cargadas, no se puede actualizar la vista.");
+        return;
+    }
+
+    // 2. Obtener la fila seleccionada en la tabla de roles
+    const tbl = oEvent.getSource();
+    const ctx = tbl.getContextByIndex(tbl.getSelectedIndex());
+
+    // 3. Si se deseleccionó todo
+    if (!ctx) {
+        this.getView().getModel("viewModel").setProperty("/selectedRole", null);
+        this.getView().setModel(new JSONModel([]), "filteredApps");
+        return;
+    }
+
+    // 4. Obtener el rol seleccionado
+    const role = ctx.getObject();
+    this.getView().getModel("viewModel").setProperty("/selectedRole", role);
+
+    // 5. Obtener TODAS las aplicaciones cargadas
+    const allApps = this.getView().getModel("applications").getData();
+
+    // 6. Saber qué apps están asignadas al rol
+    const assigned = (role.PROCESS || []).map(p => p.NAMEAPP);
+
+    // 7. Crear la lista filtrada
+    const filtered = allApps.map(app => ({
+        ...app,
+        Asignada: assigned.includes(app.NAME)
+    }));
+
+    // 8. Actualizar modelo de aplicaciones filtradas
+    this.getView().setModel(new JSONModel(filtered), "filteredApps");
+
+    console.log("Rol Seleccionado:", role);
+    console.log("Apps filtradas:", filtered);
+},
+
 
       // ============================================================
       // SELECCIÓN DE APP
       // ============================================================
 
-      onAppSelectionChange: function (oEvent) {
-        const tbl = oEvent.getSource();
-        const ctx = tbl.getContextByIndex(tbl.getSelectedIndex());
-        if (!ctx) {
-          this.getView().getModel("viewModel").setProperty("/selectedApp", null);
-          return;
-        }
-        const app = ctx.getObject();
-        this.getView().getModel("viewModel").setProperty("/selectedApp", app);
-
-      },
+   onAppSelectionChange: function (oEvent) {
+      const tbl = oEvent.getSource();
+      const ctx = tbl.getContextByIndex(tbl.getSelectedIndex());
+      if (!ctx) {
+        this.getView().getModel("viewModel").setProperty("/selectedApp", null);
+        return;
+      }
+      const app = ctx.getObject();
+      this.getView().getModel("viewModel").setProperty("/selectedApp", app);
+    },
 
 
       // ============================================================
       // SEARCH ROLES
       // ============================================================
 
-      onSearchRoles: function (oEvent) {
-        const value = oEvent.getParameter("newValue").toLowerCase();
-        const original =
-          this.getView().getModel("rolesOriginal").getProperty("/value") || [];
-        if (value === "") {
-          this.getView().getModel("roles").setProperty("/value", original);
-          return;
-        }
+        onSearchRoles: function (oEvent) {
+            const value = oEvent.getParameter("newValue").toLowerCase();
 
-        const filtrado = original.filter(r =>
-          (r.ROLENAME || "").toLowerCase().includes(value) ||
-          (r.DESCRIPTION || "").toLowerCase().includes(value)
-        );
-        this.getView().getModel("roles").setProperty("/value", filtrado);
-      },
+            const original =
+                this.getView().getModel("rolesOriginal").getProperty("/value") || [];
+
+            // Si no hay texto, restaurar todo y ordenar
+            if (!value) {
+                this.getView().getModel("roles").setProperty("/value", original);
+                this._sortRoles();
+                return;
+            }
+
+            // Filtrar por cualquier campo (o si quieres solo ROLENAME y DESCRIPTION)
+            const filtrado = original.filter(r =>
+                Object.values(r)
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(value)
+            );
+
+            this.getView().getModel("roles").setProperty("/value", filtrado);
+
+            // Aplicar el orden después de filtrar
+            this._sortRoles();
+        },
+
 
       // ============================================================
       // SEARCH APPS
       // ============================================================
-      onSearchApps: function (oEvent) {
+onSearchApps: function (oEvent) {
+  const value = (oEvent.getParameter("newValue") || "").toLowerCase();
 
-        const value = oEvent.getParameter("newValue").toLowerCase();
-        const original =
-          this.getView().getModel("appsOriginal").getData() || [];
-        if (value === "") {
-          // Al borrar el texto, volvemos a filtrar las apps para el rol seleccionado
-          this.onRoleSelectionChange({ getSource: () => this.byId("tblRoles") });
-          return;
-        }
+  const original = this.getView()
+    .getModel("appsOriginal")
+    .getData() || [];
 
-        // Filtramos las apps originales
-        const appsFiltradas = original.filter(a =>
-          (a.NAME || "").toLowerCase().includes(value) ||
-          (a.DESCRIPTION || "").toLowerCase().includes(value)
-        );
+  const filteredModel = this.getView().getModel("filteredApps");
 
-        // Volvemos a calcular si están asignadas para el rol actual
-        const role = this.getView().getModel("viewModel").getProperty("/selectedRole");
-        const assigned = (role?.PROCESS || []).map(p => p.NAMEAPP);
-        const filtered = appsFiltradas.map(app => ({
-          ...app,
-          Asignada: assigned.includes(app.NAME)
-        }));
+  // Si no hay texto, restauramos todo
+  if (!value) {
+    filteredModel.setData(original);
+    return;
+  }
 
-        this.getView().setModel(new JSONModel(filtered), "filteredApps");
+  // Filtrar por: APPID, NAME, DESCRIPTION
+  const filtered = original.filter(app =>
+    (app.APPID || "").toLowerCase().includes(value) ||
+    (app.NAME || "").toLowerCase().includes(value) ||
+    (app.DESCRIPTION || "").toLowerCase().includes(value)
+  );
+
+  filteredModel.setData(filtered);
+},
+
+
+      //================================================================
+      // Método para ORDENAR ROLES
+      _sortRoles: function () {
+        const sortKey = this.byId("cbFilterType").getSelectedKey(); 
+        // ROLEID | ROLENAME
+
+        const model = this.getView().getModel("roles");
+        const roles = model.getProperty("/value") || [];
+
+        // Clonar para no mutar directamente
+        const sorted = [...roles].sort((a, b) => {
+            const x = (a[sortKey] || "").toString().toLowerCase();
+            const y = (b[sortKey] || "").toString().toLowerCase();
+            return x.localeCompare(y);
+        });
+
+        model.setProperty("/value", sorted);
       },
+
+      //=============================================================
+      // Método para Ordenar cuando el usuario seleccione en el combo
+        onFilterTypeChange: function () {
+            this._sortRoles(); // aplicar orden
+        },
+
+//=========================================================================
+// Método para ordenar aplicaciones alfabeticamente (falta colocar si estan asignadas o no)
+_sortApps: function () {
+    const model = this.getView().getModel("filteredApps");
+    const apps = model.getData() || [];
+
+    const sorted = [...apps].sort((a, b) => {
+        const x = (a.NAME || "").toLowerCase();
+        const y = (b.NAME || "").toLowerCase();
+        return x.localeCompare(y);
+    });
+
+    model.setData(sorted);
+},
+
+// Método para Ordenar cuando el usuario seleccione en el combo
+onSortApps: function () {
+    this._sortApps();
+},
+
+
+      //=============================================================
+      //Método para abrir el Dialog de la info en Roles
+      
+onOpenInfo: function () {
+    const role = this.getView().getModel("viewModel").getProperty("/selectedRole");
+
+    if (!role) {
+        sap.m.MessageToast.show("Seleccione un rol para ver su información");
+        return;
+    }
+
+    const vm = this.getView().getModel("viewModel");
+
+    vm.setProperty("/info", {
+        ROLEID: role.ROLEID,
+        ROLENAME: role.ROLENAME,
+        DESCRIPTION: role.DESCRIPTION,
+        ACTIVED: role.ACTIVED ? "Activo" : "Inactivo"
+    });
+
+    this.byId("dialogInfoRol").open();
+},
+
+//=====================================================
+// Método para abrir el dialogo de la info de aplicaciones
+
+onOpenInfoApp: function () {
+    const app = this.getView().getModel("viewModel").getProperty("/selectedApp");
+
+    if (!app) {
+        sap.m.MessageToast.show("Seleccione una aplicación para ver su información");
+        return;
+    }
+
+    const vm = this.getView().getModel("viewModel");
+
+    vm.setProperty("/infoApp", {
+        APPID: app.APPID,
+        NAME: app.NAME,
+        DESCRIPTION: app.DESCRIPTION || "Sin descripción",
+        Asignada: app.Asignada ? "Sí" : "No"
+    });
+
+    this.byId("dialogInfoApp").open();
+},
 
 
       // ============================================================
       // UTILITY: Genera un ROLEID simple (si es necesario)
       // ============================================================
-      _generateRoleId: function (roleName) {
-        if (!roleName) return "";
-        return "ROL_" + roleName.toUpperCase().replace(/\s/g, "_").substring(0, 15);
-      },
+          _generateRoleId: function (roleName) {
+            if (!roleName) return "";
+
+            // 1. Convertir a mayúsculas
+            let clean = roleName.toUpperCase();
+
+            // 2. Eliminar todo lo que NO sea A-Z o 0-9
+            clean = clean.replace(/[^A-Z0-9]/g, "");
+
+            // 3. Limitar a 15 caracteres
+            clean = clean.substring(0, 15);
+
+            return "ROL_" + clean;
+          },
+
+      //=======================================================
+      //Método para analizar ROLEID en tiempo REAL
+      //=======================================================
+            onRoleIdLiveChange: function (oEvent) {
+            const value = oEvent.getParameter("value");
+
+            // Solo letras, números y _
+            const validRegex = /^[A-Z0-9_]*$/i;
+
+            if (!validRegex.test(value)) {
+              sap.m.MessageToast.show("El ROLEID no permite caracteres especiales");
+              
+              // Limpia caracteres inválidos automáticamente
+              const clean = value.replace(/[^A-Za-z0-9_]/g, "");
+
+              // Actualizar el modelo
+              const vm = this.getView().getModel("viewModel");
+              vm.setProperty("/form/ROLEID", clean);
+            }
+          },
 
       //============================================================
       // UTILITY: Construye el body JSON para Crear y Editar
@@ -246,57 +475,65 @@ sap.ui.define([
       // ============================================================
       // CRUD ROLES — Guardar (Paso 2: Confirmar Creación) 
       // ============================================================
-      onCrearRol: async function () { //  Renombrado de onCreateRoleConfirm
-        const vm = this.getView().getModel("viewModel");
-        const form = vm.getProperty("/form");
+        onCrearRol: async function () {
+          const vm = this.getView().getModel("viewModel");
+          const form = vm.getProperty("/form");
 
-        // Validación
-        if (!form.ROLENAME) {
-          return sap.m.MessageBox.error("El nombre del rol es obligatorio.");
-        }
-
-        // Si el usuario no escribió ROLEID → generar uno
-        if (!form.ROLEID) {
-          form.ROLEID = this._generateRoleId(form.ROLENAME);
-        }
-
-        // USAMOS FUNCIÓN UNIFICADA para generar el body
-        const body = this._buildRoleBody(form, true);
-
-        console.log(" BODY FINAL ENVIADO (CREAR):", body);
-
-        const url = `${this._sBaseUrl}/roles/crud?ProcessType=postRol&${this._getApiParams()}`;
-
-
-        try {
-          const res = await fetch(url, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify(body)
-          });
-
-          if (!res.ok) {
-            const errorData = await res.json();
-            console.error("Error API:", errorData);
-            throw new Error(errorData?.error?.message || "Error al crear rol");
+          // Validación
+          if (!form.ROLENAME) {
+            return sap.m.MessageBox.error("El nombre del rol es obligatorio.");
           }
 
-          const data = await res.json();
-          console.log("CREATE OK:", data);
+          // Si el usuario no escribió ROLEID → generar uno
+          if (!form.ROLEID) {
+            form.ROLEID = this._generateRoleId(form.ROLENAME);
+          }
 
-          sap.m.MessageToast.show("Rol creado correctamente");
+          // VALIDACIÓN ROLEID → Solo letras, números y _
+          const validRoleIdRegex = /^[A-Z0-9_]+$/i;
 
-          this.byId("roleDialog").close(); //Cierra el diálogo de CREACIÓN
-          this._getAllRoles();
+          if (!validRoleIdRegex.test(form.ROLEID)) {
+            return sap.m.MessageBox.error(
+              "El ROLEID no permite caracteres especiales. Solo letras, números y guión bajo (_)."
+            );
+          }
 
-        } catch (err) {
-          console.error("Error creando rol:", err);
-          sap.m.MessageBox.error(`No se pudo crear el rol: ${err.message}`);
-        }
-      },
+          form.STATE = "nuevo"; //estado a la creación de roles
+          // Construcción del body
+          const body = this._buildRoleBody(form, true);
 
+          console.log(" BODY FINAL ENVIADO (CREAR):", body);
+
+          const url = `${this._sBaseUrl}/roles/crud?ProcessType=postRol&${this._getApiParams()}`;
+
+          try {
+            const res = await fetch(url, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify(body)
+            });
+
+            if (!res.ok) {
+              const errorData = await res.json();
+              console.error("Error API:", errorData);
+              throw new Error(errorData?.error?.message || "Error al crear rol");
+            }
+
+            const data = await res.json();
+            console.log("CREATE OK:", data);
+
+            sap.m.MessageToast.show("Rol creado correctamente");
+
+            this.byId("roleDialog").close();
+            this._getAllRoles();
+
+          } catch (err) {
+            console.error("Error creando rol:", err);
+            sap.m.MessageBox.error(`No se pudo crear el rol: ${err.message}`);
+          }
+        },
 
       // ============================================================
       // CRUD ROLES — Editar (Paso 1: Abrir Diálogo) 
@@ -326,6 +563,8 @@ sap.ui.define([
           return;
         }
 
+        // Marcar como editado
+        form.STATE = "Editado";  // 🟧 Etiqueta en tabla
         //USAMOS FUNCIÓN UNIFICADA para generar el body
         const body = this._buildRoleBody(form, false);
 
@@ -452,9 +691,399 @@ sap.ui.define([
         if (editDialog && editDialog.isOpen()) {
           editDialog.close();
         }
-      }
+        //Cierra el diálogo de Info si está abierto
+        const infoDialog = this.byId("dialogInfoRol");
+        if (infoDialog && infoDialog.isOpen()) {
+          infoDialog.close();
+        }
+        //Cierra el diálogo de Crearapp si está abierto
+        const createAppDialog = this.byId("appDialog");
+        if (createAppDialog && createAppDialog.isOpen()) {
+          createAppDialog.close();
+        }
+        // Cierra el diálogo de Edición si está abierto
+        const editAppDialog = this.byId("dialogEditarApp");
+        if (editAppDialog && editAppDialog.isOpen()) {
+          editAppDialog.close();
+        }
+        // onCloseAppDialog
+        const infoAppDialog = this.byId("dialogInfoApp");
+        if (infoAppDialog && infoAppDialog.isOpen()) {
+          infoAppDialog.close();
+        }
+      },
 
-      // onCloseAppDialog: function () { ... } (Si lo usas)
+ //============================================================
+// UTILITY: Construye el body JSON para Crear y Editar Aplicaciones
+//============================================================
+_buildAppBody: function(form, isCreation = false) {
+    const body = {
+        data: {
+            APPID: form.APPID,
+            NAME: form.NAME,
+            DESCRIPTION: form.DESCRIPTION || ""
+        }
+    };
+
+    if (isCreation && form.PROCESS) {
+        body.data.PROCESS = form.PROCESS;
+    }
+
+    return body;
+},
+
+
+
+
+        // =========================================================
+    // UTIL: Body para la API de etiquetas (labels)
+    // Usamos 'IdAplicaciones' como IDETIQUETA (igual que en React)
+    // =========================================================
+    _buildLabelCreateBody: function (appId, name) {
+      return {
+        operations: [
+          {
+            collection: "values",
+            action: "CREATE",
+            payload: {
+              IDETIQUETA: "IdAplicaciones",
+              IDVALOR: appId,
+              VALOR: name,
+              ALIAS: ""
+            }
+          }
+        ]
+      };
+    },
+
+    //============================================================
+// Método para crear la etiqueta
+//============================================================
+_createLabel: async function(labelData, dbServer, loggedUser = "AGUIZARE") {
+    const url = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
+
+    const body = this._buildLabelCreateBody(labelData.idvalor, labelData.valor);
+
+    try {
+        const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+
+        if (!res.ok) {
+            const text = await res.text();
+            console.error("Error Labels API:", text);
+            throw new Error(text || "Error al crear etiqueta");
+        }
+
+        return await res.json();
+    } catch (err) {
+        console.error("Error en _createLabel:", err);
+        throw err;
+    }
+},
+
+ 
+//============================================================
+// CRUD APLICACIONES — Abrir diálogo de creación y edicion
+//============================================================
+onOpenCrearApp: function () {
+    const vm = this.getView().getModel("viewModel");
+
+    vm.setProperty("/formApp", {
+        APPID: "",
+        NAME: "",
+    });
+
+    this.byId("appDialog").open(); // Abre el diálogo de CREACIÓN
+},
+
+//============================================================
+// CRUD APLICACIONES — Guardar 
+//============================================================
+onCrearApp: async function () {
+    const vm = this.getView().getModel("viewModel");
+    const form = vm.getProperty("/formApp");
+
+    // Validación básica
+    if (!form.NAME) {
+        return sap.m.MessageBox.error("El nombre de la aplicación es obligatorio.");
+    }
+
+    // Si el usuario no escribió APPID → generar uno automáticamente
+    if (!form.APPID) {
+        form.APPID = this._generateAppId(form.NAME);
+    }
+
+    // VALIDACIÓN APPID → Solo letras, números y _
+    const validAppIdRegex = /^[A-Z0-9_]+$/i;
+    if (!validAppIdRegex.test(form.APPID)) {
+        return sap.m.MessageBox.error(
+            "El APPID no permite caracteres especiales. Solo letras, números y guión bajo (_)."
+        );
+    }
+
+    // Construcción del body
+    const body = this._buildAppBody(form, true);
+    console.log("BODY FINAL ENVIADO (CREAR APP):", body);
+
+    // URL según la API de React
+    const url = `${this._sBaseUrl}/application/crud?ProcessType=createApp&${this._getApiParamsApps()}`;
+
+    try {
+        // 1. Crear la aplicación
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error("Error API:", errorText);
+            throw new Error(errorText || "Error al crear aplicación");
+        }
+
+        const data = await response.json();
+        console.log("CREATE APP OK:", data);
+
+        // 2. Crear la etiqueta
+        const labelResult = await this._createLabel({
+            idetiqueta: "IdAplicaciones",
+            idvalor: form.APPID,
+            valor: form.NAME
+        }, this._oAppModel?.getProperty("/databaseType") || "MongoDB", "AGUIZARE");
+
+        console.log("CREATE LABEL OK:", labelResult);
+
+        sap.m.MessageToast.show("Aplicación y etiqueta creadas correctamente");
+        this.byId("appDialog").close();
+
+        // Refrescar la tabla de aplicaciones
+        this._getAllApplications();
+
+    } catch (err) {
+        console.error("Error creando aplicación:", err);
+        sap.m.MessageBox.error(`No se pudo crear la aplicación: ${err.message}`);
+    }
+},
+
+// ============================================================
+// CRUD APLICACIONES — Abrir diálogo de edición
+// ============================================================
+onOpenEditarApp: function () {
+    const app = this.getView().getModel("viewModel").getProperty("/selectedApp");
+    if (!app) return;
+
+    const vm = this.getView().getModel("viewModel");
+
+    // Clonamos la app seleccionada
+    vm.setProperty("/formApp", { ...app });
+
+    this.byId("dialogEditarApp").open();
+},
+
+//=================================================================
+//Helper para actualizar la etiqueta
+_updateLabel: async function (label, dbServer = "MongoDB", loggedUser = "AGUIZARE") {
+
+    const url = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
+
+    const body = {
+        operations: [
+            {
+                collection: "values",
+                action: "UPDATE",
+                payload: {
+                    id: label.idvalor,
+                    updates: {
+                        VALOR: label.valor,
+                        ALIAS: label.alias || label.idvalor,
+                        id: label.idvalor
+                    }
+                }
+            }
+        ]
+    };
+
+    const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+
+    if (!resp.ok) {
+        const text = await resp.text();
+        throw new Error(`Labels API error ${resp.status}: ${text}`);
+    }
+
+    return await resp.json();
+},
+
+// ============================================================
+// CRUD APLICACIONES — Guardar edición
+// ============================================================
+onEditarApp: async function () {
+    const vm = this.getView().getModel("viewModel");
+    const form = vm.getProperty("/formApp");
+
+    if (!form.APPID) return sap.m.MessageBox.error("APPID es obligatorio.");
+    if (!form.NAME) return sap.m.MessageBox.error("El nombre es obligatorio.");
+
+    const validAppIdRegex = /^[A-Z0-9_]+$/i;
+    if (!validAppIdRegex.test(form.APPID)) {
+        return sap.m.MessageBox.error("El APPID solo permite letras, números y _.");
+    }
+
+    // Reutilizamos el body
+    const body = this._buildAppBody(form, false);
+
+    console.log("BODY EDIT:", body);
+
+    const url = `${this._sBaseUrl}/application/crud?ProcessType=updateApp&${this._getApiParamsApps()}`;
+
+    try {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                appId: form.APPID,
+                data: body.data   // <-- SOLO ESTO
+            })
+        });
+
+        if (!response.ok) throw new Error(await response.text());
+
+        const data = await response.json();
+        console.log("UPDATE OK:", data);
+
+        await this._updateLabel({
+            idetiqueta: "IdAplicaciones",
+            idvalor: form.APPID,
+            valor: form.NAME
+        });
+
+        sap.m.MessageToast.show("Aplicación actualizada correctamente.");
+
+        this.byId("dialogEditarApp").close();
+        this._getAllApplications();
+
+    } catch (err) {
+        console.error("Error editando aplicación:", err);
+        sap.m.MessageBox.error(`No se pudo editar la aplicación: ${err.message}`);
+    }
+},
+
+// ============================================================
+// CRUD APLICACIONES — Eliminar App (con etiqueta)
+// ============================================================
+onDeleteApp: function () {
+    const vm = this.getView().getModel("viewModel");
+    const app = vm.getProperty("/selectedApp");
+
+    if (!app) {
+        return sap.m.MessageToast.show("Seleccione una aplicación para eliminar.");
+    }
+
+    const that = this;
+
+    sap.m.MessageBox.confirm(
+        `¿Seguro que deseas eliminar la aplicación "${app.NAME}"? Esta acción no se puede deshacer.`,
+        {
+            title: "Confirmar eliminación",
+            actions: ["Eliminar", "Cancelar"],
+            emphasizedAction: "Eliminar",
+
+            onClose: async function (action) {
+                if (action !== "Eliminar") return;
+
+                try {
+                    // 1) Eliminar la aplicación
+                    await that._deleteApplication(app.APPID);
+
+                    // 2) Eliminar la etiqueta correspondiente
+                    await that._deleteLabel({
+                        idetiqueta: "IdAplicaciones",
+                        idvalor: app.APPID
+                    });
+
+                    sap.m.MessageToast.show("Aplicación eliminada correctamente.");
+                    vm.setProperty("/selectedApp", null);
+
+                    // Refrescar tabla
+                    that._getAllApplications();
+
+                } catch (err) {
+                    console.error("Error eliminando aplicación:", err);
+                    sap.m.MessageBox.error(`No se pudo eliminar la aplicación: ${err.message}`);
+                }
+            }
+        }
+    );
+},
+
+// ============================================================
+// Helper — Eliminar aplicación en backend
+// ============================================================
+_deleteApplication: async function (appId) {
+
+    const url = `${this._sBaseUrl}/application/crud?ProcessType=deleteHardApp&${this._getApiParamsApps()}`;
+
+    const body = {
+        appId: appId
+    };
+
+    const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+
+    if (!resp.ok) {
+        const text = await resp.text();
+        throw new Error(text);
+    }
+
+    return await resp.json();
+},
+
+// ============================================================
+// Helper — Eliminar etiqueta de catálogo
+// ============================================================
+_deleteLabel: async function (label, dbServer = "MongoDB", loggedUser = "AGUIZARE") {
+
+    const url = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
+
+    const body = {
+        operations: [
+            {
+                collection: "values",
+                action: "DELETE",
+                payload: {
+                    id: label.idvalor,
+                    IDVALOR: label.idvalor
+                }
+            }
+        ]
+    };
+
+    const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    });
+
+    if (!resp.ok) {
+        const text = await resp.text();
+        throw new Error(`Error eliminando etiqueta: ${text}`);
+    }
+
+    return await resp.json();
+},
+
+
+      
 
     });
 

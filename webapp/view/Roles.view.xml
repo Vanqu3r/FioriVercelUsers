@@ -1,9 +1,11 @@
 <mvc:View
   controllerName="com.my.users.controller.Roles"
   xmlns:mvc="sap.ui.core.mvc"
-  xmlns="sap.m"
+  xmlns="sap.m" 
+  xmlns:m="sap.m"
   xmlns:t="sap.ui.table"
   xmlns:l="sap.ui.layout"
+  xmlns:core="sap.ui.core"
   displayBlock="true">
 
   <Page title="Gestión de Roles y Aplicaciones">
@@ -13,50 +15,78 @@
       <!-- ========================================================= -->
       <!-- IZQUIERDA: ROLES -->
       <!-- ========================================================= -->
-      <VBox width="48%">
+<VBox width="48%">
 
-        <Label text="Roles disponibles" class="sapUiSmallMarginBottom" />
+  <Label text="Roles disponibles" class="sapUiSmallMarginBottom" />
 
-        <Toolbar>
-          <SearchField
-            width="60%"
-            placeholder="Buscar rol..."
-            liveChange=".onSearchRoles" />
+  <!--SearchField arriba en una línea independiente -->
+  <SearchField
+    width="100%"
+    placeholder="Buscar rol..."
+    liveChange=".onSearchRoles"
+    class="sapUiSmallMarginBottom" />
 
-          <ToolbarSpacer />
+  <!--Toolbar con ComboBox + Botones -->
+  <Toolbar>
 
-          <!--press=".onDeleteRolePress"-->
-          <Button icon="sap-icon://add"  press=".onOpenCrear" />
-          <Button icon="sap-icon://edit" type="Attention" press=".onOpenEditar"
-            enabled="{= !!${viewModel>/selectedRole} }" />
-          <Button icon="sap-icon://delete" type="Negative" press=".onDeleteRolePress"
-            enabled="{= !!${viewModel>/selectedRole} }" />
-        </Toolbar>
+     <Label text="Ordenar por:" />
+    <Select
+      id="cbFilterType"
+      width="12rem"
+      change=".onFilterTypeChange">
+      <core:Item key="ROLEID" text="ID de Rol" />
+      <core:Item key="ROLENAME" text="Nombre de Rol" />
+    </Select>
 
-        <ScrollContainer height="450px" vertical="true">
-          <t:Table
-            id="tblRoles"
-            rows="{roles>/value}"
-            selectionMode="Single"
-            rowSelectionChange=".onRoleSelectionChange"
-            visibleRowCount="10"
-            width="100%">
+    <ToolbarSpacer />
 
-            <t:columns>
-              <t:Column width="8rem">
-                <Label text="ID" />
-                <t:template><Text text="{roles>ROLEID}" /></t:template>
-              </t:Column>
-              <t:Column>
-                <Label text="Descripción" />
-                <t:template><Text text="{roles>DESCRIPTION}" /></t:template>
-              </t:Column>
-            </t:columns>
+    <Button icon="sap-icon://add" press=".onOpenCrear" />
+    <Button icon="sap-icon://hint" press=".onOpenInfo" tooltip="Información" />
+    <Button icon="sap-icon://edit" type="Attention"
+      press=".onOpenEditar"
+      enabled="{= !!${viewModel>/selectedRole} }" />
+    <Button icon="sap-icon://delete" type="Negative"
+      press=".onDeleteRolePress"
+      enabled="{= !!${viewModel>/selectedRole} }" />
 
-          </t:Table>
-        </ScrollContainer>
+  </Toolbar>
 
-      </VBox>
+  <ScrollContainer height="450px" vertical="true">
+    <t:Table
+      id="tblRoles"
+      rows="{roles>/value}"
+      selectionMode="Single"
+      rowSelectionChange=".onRoleSelectionChange"
+      visibleRowCount="10"
+      width="100%">
+      <t:columns>
+<t:Column width="5rem">
+  <Label text="Estado" />
+  <t:template>
+    <m:ObjectStatus
+      text="{ path: 'roles>STATE', formatter: '.formatStateText' }"
+      state="{ path: 'roles>STATE', formatter: '.formatStateColor' }"
+      visible="{= ${roles>STATE} ? true : false }"
+    />
+  </t:template>
+</t:Column>
+
+
+
+        <t:Column width="8rem">
+          <Label text="ROLEID" />
+          <t:template><Text text="{roles>ROLEID}" /></t:template>
+        </t:Column>
+        <t:Column>
+          <Label text="ROLENAME" />
+          <t:template><Text text="{roles>ROLENAME}" /></t:template>
+        </t:Column>
+      </t:columns>
+    </t:Table>
+  </ScrollContainer>
+
+</VBox>
+
 
 
       <!-- Separador horizontal -->
@@ -68,90 +98,119 @@
       <!-- ========================================================= -->
       <VBox width="48%">
 
-        <Label text="Aplicaciones del Rol" class="sapUiSmallMarginBottom" />
+  <Label text="Aplicaciones del Rol" class="sapUiSmallMarginBottom" />
 
-        <Toolbar>
-          <SearchField
-            width="60%"
-            placeholder="Buscar aplicación..."
-            liveChange=".onSearchApps"
-            enabled="{= !!${viewModel>/selectedRole} }" />
+  <!--SearchField arriba -->
+  <SearchField
+    width="100%"
+    placeholder="Buscar aplicación..."
+    liveChange=".onSearchApps"
+    enabled="{= !!${viewModel>/selectedRole} }"
+    class="sapUiSmallMarginBottom" />
 
-          <ToolbarSpacer />
+<Toolbar >
+<ToolbarSpacer />
+  <!-- Select 1 del Filtrado con su Label -->
+    <Label text="Filtrar por:" />
+    <Select id="selCategoria" width="12rem"
+      change=".onCategoriaChange"
+      enabled="{= !!${viewModel>/selectedRole} }">
+      <core:Item key="ALL" text="Todas las aplicaciones" />
+      <core:Item key="ADMIN" text="Sólo las aplicaciones asignadas" />
+    </Select>
+<ToolbarSpacer/>
+</Toolbar>
 
-          <Button icon="sap-icon://add" 
-            press=".onAddAppPress"
-            enabled="{= !!${viewModel>/selectedRole} }" />
 
-          <Button icon="sap-icon://edit" type="Attention"
-            press=".onEditAppPress"
-            enabled="{= !!${viewModel>/selectedApp} }" />
+  <!-- Toolbar con botones, hint al lado derecho de Add -->
+  <Toolbar>
 
-          <Button icon="sap-icon://delete" type="Negative"
-            press=".onDeleteAppPress"
-            enabled="{= !!${viewModel>/selectedApp} }" />
-        </Toolbar>
+    <Label text="Ordenar por:" />
+    <Select id="selEstado" width="12rem"
+      change=".onEstadoChange"
+      enabled="{= !!${viewModel>/selectedRole} }">
+      <core:Item key="ACTIVE" text="Por nombre" />
+      <core:Item key="INACTIVE" text="Adignadas primero" />
+    </Select>
 
-        <ScrollContainer height="450px" vertical="true">
-          <t:Table
-            id="tblApps"
-            rows="{filteredApps>/}"
-            visibleRowCount="10"
-            selectionMode="Single"
-            rowSelectionChange=".onAppSelectionChange"
-            width="100%">
+    <!-- Botón Add -->
+    <Button icon="sap-icon://add"
+      press=".onOpenCrearApp"
+      enabled="{= !!${viewModel>/selectedRole} }" />
 
-            <t:columns>
+    <!-- Icono de información -->
+    <Button icon="sap-icon://hint"
+      tooltip="Información"
+      press=".onOpenInfoApp" />
 
-              <t:Column width="5rem">
-                <Label text="App ID" />
-                <t:template><Text text="{filteredApps>APPID}" /></t:template>
-              </t:Column>
+    <!-- Editar -->
+    <Button icon="sap-icon://edit" type="Attention"
+      press=".onOpenEditarApp"
+      enabled="{= !!${viewModel>/selectedApp} }" />
 
-              <t:Column width="8rem">
-                <Label text="Nombre" />
-                <t:template><Text text="{filteredApps>NAME}" /></t:template>
-              </t:Column>
+    <!-- Eliminar -->
+    <Button icon="sap-icon://delete" type="Negative"
+      press=".onDeleteApp"
+      enabled="{= !!${viewModel>/selectedApp} }" />
 
-              <t:Column>
-                <Label text="Descripción" />
-                <t:template><Text text="{filteredApps>DESCRIPTION}" /></t:template>
-              </t:Column>
+  </Toolbar>
 
-              <t:Column width="5rem">
-                <Label text="Asignada" />
-                <t:template>
-                  <CheckBox
-                    selected="{filteredApps>Asignada}"
-                    select=".onAppToggle" />
-                </t:template>
-              </t:Column>
+  <ScrollContainer height="450px" vertical="true">
+    <t:Table
+      id="tblApplications"
+      rows="{filteredApps>/}"
+      visibleRowCount="10"
+      selectionMode="Single"
+      rowSelectionChange=".onAppSelectionChange"
+      width="100%">
 
-            </t:columns>
+      <t:columns>
+        <t:Column width="6rem">
+          <Label text="Asignada" />
+          <t:template>
+            <CheckBox
+              selected="{filteredApps>Asignada}"
+              select=".onAppToggle" />
+          </t:template>
+        </t:Column>
 
-          </t:Table>
-        </ScrollContainer>
+        <t:Column width="8rem">
+          <Label text="App ID" />
+          <t:template><Text text="{filteredApps>APPID}" /></t:template>
+        </t:Column>
 
-      </VBox>
+        <t:Column width="10rem">
+          <Label text="Nombre" />
+          <t:template><Text text="{filteredApps>NAME}" /></t:template>
+        </t:Column>
+
+      </t:columns>
+
+    </t:Table>
+  </ScrollContainer>
+
+</VBox>
 
     </HBox>
 
 
     <!-- ========================================================= -->
-    <!-- DIALOG PARA CREAR-->
+    <!-- DIALOG PARA CREAR ROLES-->
     <!-- ========================================================= -->
 <Dialog id="roleDialog" title="Crear Rol" draggable="true">
 
   <VBox class="sapUiSmallMargin">
     <Label text="ID del Rol" />
-    <Input id="idCreateROLEID" value="{viewModel>/form/ROLEID}" />
+    <Input id="idCreateROLEID" value="{viewModel>/form/ROLEID}" liveChange=".onRoleIdLiveChange"/>
 
     <Label text="Nombre" class="sapUiSmallMarginTop" />
     <Input id="idCreateROLENAME" value="{viewModel>/form/ROLENAME}" />
 
     <Label text="Descripción" class="sapUiSmallMarginTop" />
-    <Input id="idCreateDESCRIPTION" value="{viewModel>/form/DESCRIPTION}" />
-  </VBox>
+    <TextArea
+        id="idCreateDESCRIPTION" value="{viewModel>/form/DESCRIPTION}"
+        rows="5" growing="false" growingMaxLines="10" width="100%" wrapping="Soft"/>
+</VBox>
 
   <beginButton>
     <!-- GUARDAR correctamente enlazado -->
@@ -179,7 +238,8 @@
     <m:Input id="inputRolNameEditar" value="{viewModel>/form/ROLENAME}"/>
  
     <m:Label text="Descripción" class="sapUiSmallMarginTop"/>
-    <m:Input id="inputDescriptionEditar" value="{viewModel>/form/DESCRIPTION}"/>
+    <m:TextArea id="inputDescriptionEditar" value="{viewModel>/form/DESCRIPTION}"
+        rows="5" growing="false" growingMaxLines="10" width="100%" wrapping="Soft"/>
  
  </m:VBox>
 
@@ -192,6 +252,112 @@
  </m:endButton>
  
  </m:Dialog>
+
+<!--===================================-->
+ <!--DIALOG PARA MOSTRAR INFO DE ROLES-->
+<!--===================================-->
+
+ <m:Dialog 
+    id="dialogInfoRol" 
+    title="Información del Rol" 
+    class="sapUiResponsivePadding"
+    xmlns:m="sap.m" 
+    xmlns="sap.ui.core">
+
+    <m:VBox class="sapUiSmallMargin">
+
+        <m:Label text="ID del Rol"/>
+        <m:Text text="{viewModel>/info/ROLEID}" class="sapUiTinyMarginBottom"/>
+
+        <m:Label text="Nombre del Rol" class="sapUiSmallMarginTop"/>
+        <m:Text text="{viewModel>/info/ROLENAME}" class="sapUiTinyMarginBottom"/>
+
+        <m:Label text="Descripción" class="sapUiSmallMarginTop"/>
+        <m:Text text="{viewModel>/info/DESCRIPTION}" class="sapUiTinyMarginBottom"/>
+        
+        <m:Label text="Estado" class="sapUiSmallMarginTop"/>
+        <m:Text text="{viewModel>/info/ACTIVED}" />
+
+    </m:VBox>
+
+    <m:endButton>
+        <m:Button text="Cerrar" press=".onCloseRoleDialog"/>
+    </m:endButton>
+
+</m:Dialog>
+
+<!--DIALOG PARA CREAR APLICACIONES-->
+<!--===========================================-->
+
+  <Dialog id="appDialog" title="Crear Aplicación" stretchOnPhone="true">
+    <content>
+      <VBox class="sapUiSmallMargin">
+        <Label text="APPID" />
+        <Input value="{viewModel>/formApp/APPID}" placeholder="Escribe el APPID (manual)" />
+
+        <Label text="NAME" />
+        <Input value="{viewModel>/formApp/NAME}" placeholder="Nombre de la aplicación" />
+      </VBox>
+    </content>
+
+    <beginButton>
+      <Button text="Crear" press=".onCrearApp" />
+    </beginButton>
+
+    <endButton>
+      <Button text="Cancelar" press=".onCloseRoleDialog" />
+    </endButton>
+  </Dialog>
+
+  <!--DIALOG PARA EDITAR APP-->
+    <Dialog id="dialogEditarApp" title="Editar Aplicación" stretchOnPhone="true">
+    <content>
+      <VBox class="sapUiSmallMargin">
+        <Label text="APPID (no editable)" />
+        <Input value="{viewModel>/formApp/APPID}" enabled="false" />
+        <Label text="NAME" />
+        <Input value="{viewModel>/formApp/NAME}" />
+
+      </VBox>
+    </content>
+    <beginButton>
+      <Button text="Guardar" press=".onEditarApp" />
+    </beginButton>
+    <endButton>
+      <Button text="Cancelar" press=".onCloseRoleDialog" />
+    </endButton>
+  </Dialog>
+
+  <!--DIALOG PARA INFO APP-->
+<m:Dialog 
+    id="dialogInfoApp" 
+    title="Información de la Aplicación" 
+    class="sapUiResponsivePadding"
+    xmlns:m="sap.m" 
+    xmlns="sap.ui.core">
+
+    <m:VBox class="sapUiSmallMargin">
+
+        <m:Label text="ID de la Aplicación"/>
+        <m:Text text="{viewModel>/infoApp/APPID}" class="sapUiTinyMarginBottom"/>
+
+        <m:Label text="Nombre" class="sapUiSmallMarginTop"/>
+        <m:Text text="{viewModel>/infoApp/NAME}" class="sapUiTinyMarginBottom"/>
+
+        <m:Label text="Descripción" class="sapUiSmallMarginTop"/>
+        <m:Text text="{viewModel>/infoApp/DESCRIPTION}" class="sapUiTinyMarginBottom"/>
+
+        <m:Label text="Asignada al Rol" class="sapUiSmallMarginTop"/>
+        <m:Text text="{viewModel>/infoApp/Asignada}" />
+    </m:VBox>
+
+    <m:endButton>
+        <m:Button text="Cerrar" press=".onCloseRoleDialog"/>
+    </m:endButton>
+
+</m:Dialog>
+
+
   </Page>
 
 </mvc:View>
