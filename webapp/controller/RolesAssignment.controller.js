@@ -51,7 +51,7 @@ sap.ui.define([
         _loadAllRoles: async function () {
             const oRolesModel = this.getView().getModel("roles");
             const oViewModel = this.getView().getModel("view");
-            const sUrl = "http://localhost:3333/api/roles/crud?ProcessType=getAll&DBServer=MongoDB&LoggedUser=FRONTEND";
+            const sUrl = "https://gadev-usuarios.onrender.com/api/roles/crud?ProcessType=getAll&DBServer=MongoDB&LoggedUser=FRONTEND";
             try {
                 const response = await fetch(sUrl, {
                     method: "POST",
@@ -80,7 +80,7 @@ sap.ui.define([
         // Carga los roles ya asignados al usuario y marca las filas en la tabla
         _loadAssignedRoles: async function (sUserId) {
             if (!sUserId) return;
-            const sUrl = "http://localhost:3333/api/users/crud?ProcessType=getById&DBServer=MongoDB&LoggedUser=AGUIZARE";
+            const sUrl = "hhttps://gadev-usuarios.onrender.com/api/users/crud?ProcessType=getById&DBServer=MongoDB&LoggedUser=AGUIZARE";
             try {
                 const response = await fetch(sUrl, {
                     method: "POST",
@@ -186,7 +186,7 @@ sap.ui.define([
                 MessageBox.error("Por favor, completa los campos obligatorios.");
                 return;
             }
-            const sUrl = "http://localhost:3333/api/roles/crud?ProcessType=postRol&DBServer=MongoDB&LoggedUser=FRONTEND";
+            const sUrl = "https://gadev-usuarios.onrender.com/api/roles/crud?ProcessType=postRol&DBServer=MongoDB&LoggedUser=FRONTEND";
             fetch(sUrl, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -220,7 +220,7 @@ sap.ui.define([
                 MessageBox.error("Falta el ID del rol para actualizar.");
                 return;
             }
-            const sUrl = "http://localhost:3333/api/roles/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=FRONTEND";
+            const sUrl = "https://gadev-usuarios.onrender.com/api/roles/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=FRONTEND";
             fetch(sUrl, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -294,7 +294,7 @@ sap.ui.define([
         },
 
         _deleteRole: function (sRoleId) {
-            const sUrl = "http://localhost:3333/api/roles/crud?ProcessType=deleteRol&DBServer=MongoDB&LoggedUser=FRONTEND";
+            const sUrl = "https://gadev-usuarios.onrender.com/api/roles/crud?ProcessType=deleteRol&DBServer=MongoDB&LoggedUser=FRONTEND";
             fetch(sUrl, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -379,7 +379,7 @@ sap.ui.define([
             const oViewModel = this.getView().getModel("view");
             oViewModel.setProperty("/busy", true);
 
-            const sUrl = `http://localhost:3333/api/users/crud?ProcessType=assignRol&DBServer=MongoDB&LoggedUser=AGUIZARE`;
+            const sUrl = `https://gadev-usuarios.onrender.com/api/users/crud?ProcessType=assignRol&DBServer=MongoDB&LoggedUser=AGUIZARE`;
             
             let iSuccessCount = 0;
             let aErrors = [];

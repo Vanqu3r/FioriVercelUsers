@@ -135,34 +135,105 @@ sap.ui.define(
              */
             loadInitialData: async function () {
                 const oModel = this.getView().getModel("viewModel");
-                // Muestra el spinner grande
                 oModel.setProperty("/loading", true);
+                let oAppData = null;
 
+                // 1. Intentamos cargar la data de la App (API Propia)
                 try {
-                    // Promise.all hace que las 3 funciones se ejecuten en paralelo.
-                    // No espera a que termine una para empezar la siguiente.
-                    const [oAppData, aMasterViews, aMasterProcesses, aMasterPrivileges] = await Promise.all([
-                        this._fetchAppData(), // Trae las asignaciones
-                        this._fetchMasterViews(), // Trae la lista de vistas
-                        this._fetchMasterProcesses(), // Trae la lista de procesos
-                        this._fetchMasterPrivileges(), // Trae la lista de privilegios
-                    ]);
+                    oAppData = await this._fetchAppData();
+                } catch (err) {
+                    sap.m.MessageBox.error("Error al cargar aplicaciones: " + err.message + " API Propia");
+                    oModel.setProperty("/loading", false); // Importante detener el loading si falla lo principal
+                    return; // Si no hay oAppData, no podemos hacer nada más
+                }
 
-                    // Ponemos los datos que recibimos en nuestro modelo
+                // Asignación de datos de App
+                if (oAppData) {
                     oModel.setProperty("/applications", oAppData.applications);
                     oModel.setProperty("/masterDataMap", oAppData.masterDataMap);
+                }
+
+                // 2. Intentamos cargar los Maestros (API Externa)
+                try {
+                    const [aMasterViews, aMasterProcesses, aMasterPrivileges] =
+                        await Promise.all([
+                            this._fetchMasterViews(),
+                            this._fetchMasterProcesses(),
+                            this._fetchMasterPrivileges(),
+                        ]);
+
                     oModel.setProperty("/masterViews", aMasterViews);
                     oModel.setProperty("/masterProcesses", aMasterProcesses);
                     oModel.setProperty("/masterPrivileges", aMasterPrivileges);
+
                 } catch (err) {
-                    oModel.setProperty("/loadError", err.message);
-                    MessageBox.error("Error al cargar los datos: " + err.message);
+ 
+                    console.warn("API externa falló. Usando oAppData para reconstruir maestros.");
+                    sap.m.MessageToast.show("API de catálogos no disponible. Se muestran solo datos asignados.");
+
+                    // Usamos Map para evitar duplicados (por si una vista está en varias apps)
+                    const uniqueViews = new Map();
+                    const uniqueProcesses = new Map();
+                    const uniquePrivileges = new Map();
+
+                    // Recorremos el masterDataMap de oAppData
+                    const masterMap = oAppData.masterDataMap || {};
+
+                    Object.values(masterMap).forEach(appData => {
+
+                        // A. Recolectar Vistas
+                        if (appData.assignedViews) {
+                            appData.assignedViews.forEach(view => {
+                                // Usamos el ID como llave para no duplicar
+                                if (!uniqueViews.has(view.VIEWSID)) {
+                                    uniqueViews.set(view.VIEWSID, {
+                                        VIEWSID: view.VIEWSID,
+                                        Descripcion: view.Descripcion || view.VIEWSID // Fallback por si no viene descripción
+                                    });
+                                }
+                            });
+                        }
+
+                        // B. Recolectar Procesos (Iteramos sobre las llaves del mapa de procesos)
+                        if (appData.processesMap) {
+                            Object.values(appData.processesMap).forEach(processList => {
+                                processList.forEach(proc => {
+                                    if (!uniqueProcesses.has(proc.PROCESSID)) {
+                                        uniqueProcesses.set(proc.PROCESSID, {
+                                            PROCESSID: proc.PROCESSID,
+                                            Descripcion: proc.Descripcion || proc.PROCESSID
+                                        });
+                                    }
+                                });
+                            });
+                        }
+
+                        // C. Recolectar Privilegios
+                        if (appData.privilegesMap) {
+                            Object.values(appData.privilegesMap).forEach(privList => {
+                                privList.forEach(priv => {
+                                    // Asumo que el campo es PRIVILEGIEID basado en tu XML
+                                    const privID = priv.PRIVILEGIEID || priv.ID;
+                                    if (privID && !uniquePrivileges.has(privID)) {
+                                        uniquePrivileges.set(privID, {
+                                            PRIVILEGIEID: privID,
+                                            Descripcion: priv.Descripcion || privID
+                                        });
+                                    }
+                                });
+                            });
+                        }
+                    });
+
+                    // Convertimos los mapas a arrays y los guardamos en el modelo
+                    oModel.setProperty("/masterViews", Array.from(uniqueViews.values()));
+                    oModel.setProperty("/masterProcesses", Array.from(uniqueProcesses.values()));
+                    oModel.setProperty("/masterPrivileges", Array.from(uniquePrivileges.values()));
                 } finally {
-                    // Oculta el spinner.
+                    // Quitamos el loading pase lo que pase
                     oModel.setProperty("/loading", false);
                 }
             },
-
             /**
              * Se ejecuta cuando elegimos una app del dropdown.
              */
@@ -1417,7 +1488,7 @@ sap.ui.define(
                 const oModel = this.getView().getModel("viewModel");
                 const bSelected = oEvent.getParameter("selected");
                 const oContext = oEvent.getSource().getBindingContext("viewModel");
-                const oPrivilege = oContext.getObject(); 
+                const oPrivilege = oContext.getObject();
 
                 // Necesitamos los 3 IDs
                 const sAppId = oModel.getProperty("/selectedAppId");

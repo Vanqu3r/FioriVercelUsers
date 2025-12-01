@@ -30,8 +30,8 @@ sap.ui.define([
         _loadProfileDataFromAPI: function (sUserId) {
             // Limpia el modelo anterior para evitar mostrar datos viejos
             this.getView().getModel().setData({}); 
-            
-            const sUrl = "http://localhost:3333/api/users/crud?ProcessType=getById&DBServer=MongoDB&LoggedUser=AGUIZARE";
+            // _sBaseUrl: "https://gadev-usuarios.onrender.com/api",
+            const sUrl = "https://gadev-usuarios.onrender.com/api/users/crud?ProcessType=getById&DBServer=MongoDB&LoggedUser=AGUIZARE";
             const requestBody = { usuario: { USERID: sUserId } }; 
 
             fetch(sUrl, {
@@ -115,7 +115,7 @@ sap.ui.define([
         },
 
         _executeUnassign: function (sUserID, sRoleID) {
-            const sUrl = "http://localhost:3333/api/users/crud?ProcessType=unassignRol&DBServer=MongoDB&LoggedUser=AGUIZARE";
+            const sUrl = "https://gadev-usuarios.onrender.com/api/users/crud?ProcessType=unassignRol&DBServer=MongoDB&LoggedUser=AGUIZARE";
             const requestBody = {
                 usuario: { USERID: sUserID, ROLEID: sRoleID }
             };

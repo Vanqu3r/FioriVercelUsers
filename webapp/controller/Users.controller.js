@@ -84,7 +84,7 @@ sap.ui.define(
             _loadUsersFromAPI: function () {
                 const oModel = this.getView().getModel("usersModel"); // Obtener el modelo de usuarios y asignarlo a oModel. oModel sirve para manipular los datos de usuarios
                 const sUrl = // URL de la API para obtener todos los usuarios
-                    "http://localhost:3333/api/users/crud?ProcessType=getAll&DBServer=MongoDB&LoggedUser=AGUIZARE";
+                    "https://gadev-usuarios.onrender.com/api/users/crud?ProcessType=getAll&DBServer=MongoDB&LoggedUser=AGUIZARE";
 
                 const requestBody = { // Cuerpo de la solicitud (vacío en este caso)
                     usuario: {},
@@ -927,7 +927,7 @@ sap.ui.define(
                     }
 
                     var oFinalPayload = { usuario: oNewUserData };
-                    var sUrl = "http://localhost:3333/api/users/crud?ProcessType=postUsuario&DBServer=MongoDB&LoggedUser=AGUIZARE";
+                    var sUrl = "https://gadev-usuarios.onrender.com/api/users/crud?ProcessType=postUsuario&DBServer=MongoDB&LoggedUser=AGUIZARE";
 
                     return fetch(sUrl, {
                         method: "POST",
@@ -985,7 +985,7 @@ sap.ui.define(
                  const oFinalPayload = { usuario: oUpdatedUserData };
  
                  const sUrl =
-                     "http://localhost:3333/api/users/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=AGUIZARE";
+                     "https://gadev-usuarios.onrender.com/api/users/crud?ProcessType=updateOne&DBServer=MongoDB&LoggedUser=AGUIZARE";
  
                  fetch(sUrl, {
                      method: "POST",
@@ -1192,7 +1192,7 @@ sap.ui.define(
                     .getModel("UserModelDelete")
                     .getData();
                 const sUrl =
-                    "http://localhost:3333/api/users/crud?ProcessType=deleteUsuario&DBServer=MongoDB&LoggedUser=AGUIZARE"; // 🔹 URL de borrado
+                    "https://gadev-usuarios.onrender.com/api/users/crud?ProcessType=deleteUsuario&DBServer=MongoDB&LoggedUser=AGUIZARE"; // 🔹 URL de borrado
 
                 const oFinalPayload = {
                     usuario: {
@@ -1251,7 +1251,7 @@ sap.ui.define(
 
                 // 2) Si prefieres consultar al backend para doble chequeo
                 var sUrl =
-                    "http://localhost:3333/api/users/crud?ProcessType=getAll&DBServer=MongoDB&LoggedUser=AGUIZARE";
+                    "https://gadev-usuarios.onrender.com/api/users/crud?ProcessType=getAll&DBServer=MongoDB&LoggedUser=AGUIZARE";
                 return fetch(sUrl, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
