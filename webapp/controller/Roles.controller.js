@@ -760,7 +760,8 @@ _buildAppBody: function(form, isCreation = false) {
 // Método para crear la etiqueta
 //============================================================
 _createLabel: async function(labelData, dbServer, loggedUser = "AGUIZARE") {
-    const url = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
+
+    const url = `https://api5papalotescatalogos-caf6azeddbehbbak.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
 
     const body = this._buildLabelCreateBody(labelData.idvalor, labelData.valor);
 
@@ -888,7 +889,7 @@ onOpenEditarApp: function () {
 //Helper para actualizar la etiqueta
 _updateLabel: async function (label, dbServer = "MongoDB", loggedUser = "AGUIZARE") {
 
-    const url = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
+    const url = `https://api5papalotescatalogos-caf6azeddbehbbak.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
 
     const body = {
         operations: [
@@ -1053,7 +1054,7 @@ _deleteApplication: async function (appId) {
 // ============================================================
 _deleteLabel: async function (label, dbServer = "MongoDB", loggedUser = "AGUIZARE") {
 
-    const url = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
+    const url = `https://api5papalotescatalogos-caf6azeddbehbbak.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${loggedUser}&DBServer=${dbServer}`;
 
     const body = {
         operations: [

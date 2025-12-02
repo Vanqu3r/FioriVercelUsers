@@ -30,6 +30,8 @@ sap.ui.define(
 
             // Esta es la API para asignar/desasignar cosas (la de 'application/crud')
 
+            _sBaseUrlCatalog: "https://api5papalotescatalogos-caf6azeddbehbbak.mexicocentral-01.azurewebsites.net",
+
             //  _sBaseUrl: "http://localhost:3333/api",
             _sBaseUrl: "https://gadev-usuarios.onrender.com/api",
             // Estos son los parámetros que siempre le pasamos a las APIs
@@ -1099,7 +1101,7 @@ sap.ui.define(
              */
             _fetchMasterViews: async function () {
                 const sApiRoute =
-                    "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdVistas";
+                    `${this._sBaseUrlCatalog}/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdVistas`;
 
                 // Esta API usa POST para traer datos (raro, pero así es)
                 const res = await fetch(sApiRoute, {
@@ -1153,7 +1155,7 @@ sap.ui.define(
              */
             _fetchMasterProcesses: async function () {
                 const sApiRoute =
-                    "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdProcesos";
+                     `${this._sBaseUrlCatalog}/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdProcesos`;
 
                 const res = await fetch(sApiRoute, {
                     method: "POST",
@@ -1202,7 +1204,7 @@ sap.ui.define(
              */
             _fetchMasterPrivileges: async function () {
                 const sApiRoute =
-                    "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdPrivilegios";
+                    `${this._sBaseUrlCatalog}/api/cat/crudLabelsValues?ProcessType=GetAll&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB&IDETIQUETA=IdPrivilegios`;
 
                 const res = await fetch(sApiRoute, {
                     method: "POST",
