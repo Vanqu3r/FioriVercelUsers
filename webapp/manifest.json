@@ -99,6 +99,11 @@
                     "pattern": "profile/{userId}/assignRoles",
                     "name": "assignRoles",
                     "target": "assignRoles"
+                },
+                {
+                    "pattern": "setting",
+                    "name": "setting",
+                    "target": "setting"
                 }
             ],
             "targets": {
@@ -131,7 +136,11 @@
                     "viewId": "RolesAssignment",
                     "viewName": "RolesAssignment",
                     "viewLevel": 3
-                }
+                },
+                 "setting": {
+                    "viewId": "Setting",
+                    "viewName": "Setting"
+                },
             }
         }
     }
