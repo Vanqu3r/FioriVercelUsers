@@ -130,7 +130,7 @@
       change=".onEstadoChange"
       enabled="{= !!${viewModel>/selectedRole} }">
       <core:Item key="ACTIVE" text="Por nombre" />
-      <core:Item key="INACTIVE" text="Adignadas primero" />
+      <core:Item key="INACTIVE" text="Asignadas primero" />
     </Select>
 
     <!-- Botón Add -->
@@ -293,7 +293,7 @@
     <content>
       <VBox class="sapUiSmallMargin">
         <Label text="APPID" />
-        <Input value="{viewModel>/formApp/APPID}" placeholder="Escribe el APPID (manual)" />
+        <Input value="{viewModel>/formApp/APPID}" placeholder="Escribe el APPID (manual)" liveChange=".onAppIdLiveChange"/>
 
         <Label text="NAME" />
         <Input value="{viewModel>/formApp/NAME}" placeholder="Nombre de la aplicación" />

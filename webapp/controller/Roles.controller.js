@@ -176,10 +176,6 @@ sap.ui.define(
 			},
 
 			// ============================================================
-			// SELECCIÓN DE ROL
-			// ============================================================
-
-			// ============================================================
 			// SELECCIÓN DE ROL (Sincronización de Checkboxes)
 			// ============================================================
 			onRoleSelectionChange: function (oEvent) {
@@ -906,6 +902,27 @@ sap.ui.define(
 				this.byId("appDialog").open(); // Abre el diálogo de CREACIÓN
 			},
 
+			//=======================================================
+			//Método para analizar APPID en tiempo REAL
+			//=======================================================
+			onAppIdLiveChange: function (oEvent) {
+				const value = oEvent.getParameter("value");
+
+				// Solo letras, números y _
+				const validRegex = /^[A-Z0-9_]*$/i;
+
+				if (!validRegex.test(value)) {
+					sap.m.MessageToast.show("El APPID no permite caracteres especiales");
+
+					// Limpia caracteres inválidos automáticamente
+					const clean = value.replace(/[^A-Za-z0-9_]/g, "");
+
+					// Actualizar el modelo
+					const vm = this.getView().getModel("viewModel");
+					vm.setProperty("/formApp/APPID", clean);
+				}
+			},
+
 			//============================================================
 			// CRUD APLICACIONES — Guardar
 			//============================================================
@@ -1218,7 +1235,7 @@ sap.ui.define(
 				return await resp.json();
 			},
 
-			//FILTROS
+			//FILTROS!!!
 			// ============================================================
 			// LÓGICA CENTRAL DE FILTRADO Y ORDENAMIENTO DE APPS
 			// ============================================================
