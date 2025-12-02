@@ -183,59 +183,29 @@ sap.ui.define(
 			// SELECCIÓN DE ROL (Sincronización de Checkboxes)
 			// ============================================================
 			onRoleSelectionChange: function (oEvent) {
-				// 1. Evitar error si aún no llegaron las aplicaciones
-				if (!this._appsLoaded) {
-					console.warn("Las aplicaciones aún no están cargadas.");
-					return;
-				}
+				if (!this._appsLoaded) return;
 
-				// 2. Obtener la fila seleccionada en la tabla de roles
-				const tbl = oEvent.getSource(); // Ojo: si llamas esto desde _checkReady, asegúrate de pasar el objeto correcto o usar this.byId("tblRoles")
+				const tbl = oEvent.getSource();
 				const idx = tbl.getSelectedIndex();
 
-				// Si no hay selección válida
 				if (idx === -1) {
 					this.getView()
 						.getModel("viewModel")
 						.setProperty("/selectedRole", null);
-					this.getView().getModel("filteredApps").setData([]); // Limpiar tabla derecha
+					this.getView().getModel("filteredApps").setData([]);
 					return;
 				}
 
 				const ctx = tbl.getContextByIndex(idx);
-				if (!ctx) return;
-
-				// 3. Obtener el rol seleccionado
 				const role = ctx.getObject();
+
+				// Guardamos el rol seleccionado
 				this.getView().getModel("viewModel").setProperty("/selectedRole", role);
 
-				// 4. Obtener TODAS las aplicaciones originales (Corrección aquí: usabas "applications")
-				const allAppsModel = this.getView().getModel("appsOriginal");
-				const allApps = allAppsModel ? allAppsModel.getData() : [];
-
-				// 5. Obtener los IDs de las apps que YA tiene el rol
-				// Nota: El backend devuelve 'PROCESS', mapeamos PROCESSID que es donde guardamos el APPID
-				const assignedIds = (role.PROCESS || []).map((p) => p.PROCESSID);
-
-				console.log("Rol:", role.ROLENAME, "Tiene asignadas:", assignedIds);
-
-				// 6. Recorrer todas las apps y marcar 'Asignada' = true si coincide el ID
-				const mergedApps = allApps.map((app) => {
-					return {
-						...app, // Copia propiedades (APPID, NAME, DESCRIPTION)
-
-						// Aquí está la magia del Checkbox:
-						Asignada: assignedIds.includes(app.APPID),
-					};
-				});
-
-				// 7. Actualizar modelo de la tabla derecha
-				this.getView().getModel("filteredApps").setData(mergedApps);
-
-				// Forzamos un refresh por si acaso la tabla no detecta el cambio profundo
-				this.getView().getModel("filteredApps").refresh();
+				// LLAMAMOS A LA FUNCIÓN CENTRAL
+				// Esto calculará las asignaciones, aplicará filtros y ordenará
+				this._applyAppFilters();
 			},
-
 			// ============================================================
 			// SELECCIÓN DE APP
 			// ============================================================
@@ -329,14 +299,17 @@ sap.ui.define(
 					}
 
 					if (bSelected) {
-						// Si agregamos, lo metemos al array local del rol
 						oRole.PROCESS.push({ PROCESSID: oApp.APPID, NAMEAPP: oApp.APPID });
 					} else {
-						// Si eliminamos, lo sacamos del array local del rol
 						oRole.PROCESS = oRole.PROCESS.filter(
 							(p) => p.PROCESSID !== oApp.APPID
 						);
 					}
+
+					this.getView().getModel("viewModel").refresh();
+
+					// AGREGAR ESTO: Recalcular filtros y orden
+					this._applyAppFilters();
 
 					// Refrescamos el viewModel para que 'selectedRole' tenga la info actualizada
 					this.getView().getModel("viewModel").refresh();
@@ -1243,6 +1216,115 @@ sap.ui.define(
 				}
 
 				return await resp.json();
+			},
+
+			//FILTROS
+			// ============================================================
+			// LÓGICA CENTRAL DE FILTRADO Y ORDENAMIENTO DE APPS
+			// ============================================================
+			_applyAppFilters: function () {
+				const vm = this.getView().getModel("viewModel");
+				const oRole = vm.getProperty("/selectedRole");
+
+				// 1. Si no hay rol seleccionado, vaciamos la tabla y salimos
+				if (!oRole) {
+					this.getView().getModel("filteredApps").setData([]);
+					return;
+				}
+
+				// 2. Obtener TODAS las apps originales
+				const allApps = this.getView().getModel("appsOriginal").getData() || [];
+
+				// 3. Identificar cuáles están asignadas (Array de IDs)
+				const assignedIds = (oRole.PROCESS || []).map((p) => p.PROCESSID);
+
+				// 4. Mapear la propiedad 'Asignada' a todas las apps
+				let resultApps = allApps.map((app) => {
+					return {
+						...app,
+						Asignada: assignedIds.includes(app.APPID),
+					};
+				});
+
+				// --- APLICAR FILTRO 1: CATEGORÍA (Select: selCategoria) ---
+				// Keys: "ALL" (Todas) | "ADMIN" (Solo Asignadas)
+				const sFilterKey = this.byId("selCategoria").getSelectedKey();
+
+				if (sFilterKey === "ADMIN") {
+					resultApps = resultApps.filter((app) => app.Asignada === true);
+				}
+
+				// --- APLICAR BUSCADOR (SearchField) ---
+				// Leemos el valor actual del SearchField (si existe)
+				const oSearchField =
+					this.byId("filteredAppsSearchField") ||
+					this.getView()
+						.getControlsByFieldGroupId("")
+						.find(
+							(c) =>
+								c.isA("sap.m.SearchField") &&
+								c.getPlaceholder().includes("aplicación")
+						);
+				// Nota: Asegúrate de ponerle ID al SearchField en la vista para facilitar esto.
+				// Si no tienes ID, usa el evento, pero aquí lo haremos generico:
+
+				// *Para simplificar, asumiremos que buscas por el evento o guardas el string de búsqueda en una variable global.
+				//  Mejor opción: guardar el valor de búsqueda en viewModel.*
+				const sSearchValue = vm.getProperty("/searchAppValue") || ""; // Necesitaremos guardar esto en onSearchApps
+
+				if (sSearchValue) {
+					const val = sSearchValue.toLowerCase();
+					resultApps = resultApps.filter(
+						(app) =>
+							(app.APPID || "").toLowerCase().includes(val) ||
+							(app.NAME || "").toLowerCase().includes(val)
+					);
+				}
+
+				// --- APLICAR FILTRO 2: ORDENAMIENTO (Select: selEstado) ---
+				// Keys: "ACTIVE" (Por Nombre) | "INACTIVE" (Asignadas Primero)
+				const sSortKey = this.byId("selEstado").getSelectedKey();
+
+				if (sSortKey === "ACTIVE") {
+					// Ordenar Alfabéticamente (A-Z)
+					resultApps.sort((a, b) => (a.NAME || "").localeCompare(b.NAME || ""));
+				} else {
+					// Ordenar: Primero las Asignadas (true), luego las no asignadas (false)
+					// Y secundariamente por nombre para que se vea ordenado dentro de los grupos
+					resultApps.sort((a, b) => {
+						if (a.Asignada === b.Asignada) {
+							return (a.NAME || "").localeCompare(b.NAME || "");
+						}
+						return b.Asignada - a.Asignada; // true (1) va antes que false (0)
+					});
+				}
+
+				// 5. Actualizar la tabla final
+				this.getView().getModel("filteredApps").setData(resultApps);
+			},
+			// ============================================================
+			// EVENT HANDLERS DE FILTROS
+			// ============================================================
+
+			// Cuando cambia el combo de "Filtrar por" (Todas / Asignadas)
+			onCategoriaChange: function () {
+				this._applyAppFilters();
+			},
+
+			// Cuando cambia el combo de "Ordenar por" (Nombre / Asignadas primero)
+			onEstadoChange: function () {
+				this._applyAppFilters();
+			},
+
+			// Cuando escribes en el buscador
+			onSearchApps: function (oEvent) {
+				const value = oEvent.getParameter("newValue");
+				// Guardamos el valor en el viewModel para que _applyAppFilters lo pueda leer
+				this.getView()
+					.getModel("viewModel")
+					.setProperty("/searchAppValue", value);
+
+				this._applyAppFilters();
 			},
 		});
 	}
