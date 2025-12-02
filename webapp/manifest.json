@@ -54,14 +54,6 @@
                     "fallbackLocale": "en",
                     "async": true
                 }
-            },
-            "appModel": {
-                "type": "sap.ui.model.json.JSONModel",
-                "data": {
-                    "databaseType": "MongoDB",
-                    "useCosmos": false,
-                    "isDarkMode": false
-                }
             }
         },
         "routing": {
@@ -107,36 +99,31 @@
                     "pattern": "profile/{userId}/assignRoles",
                     "name": "assignRoles",
                     "target": "assignRoles"
-                },
-                {
-                    "pattern": "setting",
-                    "name": "setting",
-                    "target": "setting"
                 }
             ],
             "targets": {
                 "main": {
-                    "viewId": "main",
+                    "viewId": "Main",
                     "viewName": "Main"
                 },
                 "users": {
-                    "viewId": "users",
+                    "viewId": "Users",
                     "viewName": "Users"
                 },
                 "roles": {
-                    "viewId": "roles",
+                    "viewId": "Roles",
                     "viewName": "Roles"
                 },
                 "application": {
-                    "viewId": "application",
-                    "viewName": "application"
+                    "viewId": "Application",
+                    "viewName": "Application"
                 },
                 "process": {
-                    "viewId": "process",
+                    "viewId": "Process",
                     "viewName": "Process"
                 },
                 "profile": {
-                    "viewId": "profile",
+                    "viewId": "Profile",
                     "viewName": "Profile",
                     "viewLevel": 2
                 },
@@ -144,10 +131,6 @@
                     "viewId": "RolesAssignment",
                     "viewName": "RolesAssignment",
                     "viewLevel": 3
-                },
-                "setting": {
-                    "viewId": "setting",
-                    "viewName": "setting"
                 }
             }
         }

@@ -17,30 +17,26 @@
 				width: 100%;
 				margin: 0;
 				padding: 0;
-						overflow-x: hidden;
-						overflow-y: auto;
+				overflow: hidden;
 				box-sizing: border-box;
 			}
 
 			/* Forza el componente raíz a ocupar todo el espacio */
 			.sapUiComponentContainer {
-				height: 100% ;
-				width: 100% ;
+				height: 100%;
+				width: 100%;
 				margin: 0;
 				padding: 0;
-				background: transparent ;
+				background: transparent;
 			}
 		</style>
 
-		<script src="config/runtime-env.js" defer></script>
-		<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" defer></script>
-
 		<script
 			id="sap-ui-bootstrap"
-			src="resources/sap-ui-core.js"
+			src="https://ui5.sap.com/1.141.2/resources/sap-ui-core.js"
 			data-sap-ui-theme="sap_horizon"
 			data-sap-ui-resourceroots='{
-      "com.my.users": "."
+      "com.my.users": "./"
     }'
 			data-sap-ui-oninit="module:sap/ui/core/ComponentSupport"
 			data-sap-ui-compatVersion="edge"

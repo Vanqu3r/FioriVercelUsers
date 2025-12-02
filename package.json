@@ -29,7 +29,8 @@
     "build": "ui5 build -a --clean-dest --include-task=generateCachebusterInfo",
     "deploy": "fiori verify",
     "deploy-config": "fiori add deploy-config",
-    "suite-tests": "fiori run --open \"test/testsuite.qunit.html\""
+    "suite-tests": "fiori run --open \"test/testsuite.qunit.html\"",
+    "build:vercel": "ui5 build --clean-dest --all"
   },
   "devDependencies": {
     "@ui5/middleware-code-coverage": "^2.0.1",

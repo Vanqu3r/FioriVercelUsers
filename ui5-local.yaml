@@ -3,7 +3,7 @@ metadata:
   name: com.my.users
 type: application
 framework:
-  name: SAPUI5
+  name: OpenUI5
   version: 1.141.2
   libraries:
     - name: sap.ui.core
