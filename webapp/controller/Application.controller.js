@@ -787,7 +787,7 @@ sap.ui.define(
             _createMasterView: async function (oViewData) {
                 // Esta es la API de Catálogos de Azure
                 const sApiRoute =
-                    "https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB";
+                    `${this._sBaseUrlCatalog}/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB`;
 
                 // Armamos el 'body' que nos pidieron
                 const oBody = {
@@ -839,8 +839,8 @@ sap.ui.define(
              * Llama a la API de Catálogos para CREAR un nuevo Proceso.
              */
             _createMasterProcess: async function (oProcessData) {
-                // Es la misma API, solo cambia el payload
-                const sApiRoute = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB`;
+   
+                const sApiRoute =   `${this._sBaseUrlCatalog}/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=MIGUELLOPEZ&DBServer=MongoDB`;
 
                 const oBody = {
                     operations: [
@@ -1771,7 +1771,7 @@ sap.ui.define(
                 const sDBServer = "MongoDB";
 
 
-                const sApiRoute = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${sLoggedUser}&DBServer=${sDBServer}`;
+                const sApiRoute =   `${this._sBaseUrlCatalog}/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${sLoggedUser}&DBServer=${sDBServer}`;
 
 
                 const oBody = {
@@ -1826,7 +1826,7 @@ sap.ui.define(
                 const sDBServer = "MongoDB";
 
                 // URL con los parámetros necesarios
-                const sApiRoute = `https://api4papalotescatalogos-bmgjbvgjdhf6eafj.mexicocentral-01.azurewebsites.net/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${sLoggedUser}&DBServer=${sDBServer}`;
+                const sApiRoute =   `${this._sBaseUrlCatalog}/api/cat/crudLabelsValues?ProcessType=CRUD&LoggedUser=${sLoggedUser}&DBServer=${sDBServer}`;
 
                 const oBody = {
                     operations: [
